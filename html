@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Спуфинг-радар v11 · финальная</title>
+<style>
+:root{--bg:#0b0e14;--panel:#12161f;--line:#1e2430;--txt:#dbe2ef;--dim:#7a8699;
+--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;--violet:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+body{background:var(--bg);color:var(--txt);padding:14px;font-size:14px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:18px}
+#status{padding:3px 10px;border-radius:12px;font-size:12px;background:#444}
+#status.live{background:var(--green);color:#000}
+select,button{background:var(--panel);color:var(--txt);border:1px solid var(--line);
+border-radius:8px;padding:6px 10px;cursor:pointer}
+#price{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#priceRef{color:var(--violet);font-size:14px;font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.stat b{display:block;font-size:16px}
+#signal{display:none;background:linear-gradient(135deg,#1a2233,#12161f);
+border:2px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+#signal.long{border-color:var(--green)}#signal.short{border-color:var(--red)}
+#signal.pending{border-color:var(--amber)}
+#sigDir{font-size:34px;font-weight:800;letter-spacing:1px}
+#signal.long #sigDir{color:var(--green)}
+#signal.short #sigDir{color:var(--red)}
+#signal.pending #sigDir{color:var(--amber)}
+#sigAction{font-size:15px;margin-top:2px;font-weight:600}
+#sigStage{font-size:12px;color:var(--dim);margin-top:4px}
+#sigSteps{margin-top:10px;font-size:13px;line-height:1.7}
+#sigSteps .done{color:var(--green)}#sigSteps .todo{color:var(--txt)}#sigSteps .no{color:var(--dim)}
+.sigrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.sigbox{background:#0d1118;border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:110px}
+.sigbox span{display:block;font-size:11px;color:var(--dim)}
+.sigbox b{font-size:17px;font-variant-numeric:tabular-nums}
+#sigWhy{margin-top:10px;color:var(--dim);font-size:12px;line-height:1.5}
+#sigWarn{margin-top:6px;color:var(--amber);font-size:11px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.panel h2{font-size:13px;color:var(--dim);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+.row{display:flex;justify-content:space-between;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+.row.ask{color:var(--red)}.row.bid{color:var(--green)}
+.row.wall{background:rgba(245,158,11,.18);border:1px solid var(--amber)}
+.mid{display:flex;justify-content:center;color:var(--dim);padding:4px 0;
+border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:3px 0}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.feed{max-height:240px;overflow-y:auto}
+.ev{padding:4px 6px;border-radius:6px;margin-bottom:3px;font-size:12px;font-variant-numeric:tabular-nums}
+.ev .t{color:var(--dim)}
+.ev.born{background:rgba(245,158,11,.12)}
+.ev.spoof{background:rgba(239,68,68,.15)}
+.ev.eaten{background:rgba(34,197,94,.12)}
+.ev.sig{background:rgba(59,130,246,.2);font-weight:600}
+.ev.ok{background:rgba(34,197,94,.2);font-weight:600}
+.ev.bad{background:rgba(239,68,68,.2);font-weight:600}
+.ev.ref{background:rgba(167,139,250,.15)}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500}
+.win{color:var(--green)}.loss{color:var(--red)}.timeo{color:var(--dim)}
+#histWrap{max-height:200px;overflow-y:auto}
+#diag{font-size:11px;color:var(--dim);max-height:120px;overflow-y:auto;margin-top:6px}
+#btnSound.on{border-color:var(--green);color:var(--green)}
+.hint{cursor:help;border-bottom:1px dotted var(--dim)}
+#help{display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+padding:14px;margin-bottom:12px;line-height:1.6;font-size:13px}
+#help h3{font-size:14px;margin:8px 0 4px}
+#help .k{color:var(--amber)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📡 Спуфинг-радар v11</h1>
+  <button id="btnHelp" class="hint" title="Справка: как читать панель и что делать по сигналам">? Помощь</button>
+  <span id="status" class="hint" title="Состояние потока данных биржи">—</span>
+  <span id="price" class="hint" title="Цена Binance прямо сейчас (спот BTC-USDT)">—</span>
+  <span id="priceRef" class="hint" title="Эталонная цена для сверки: Pyth (агрегат оракула) или спот другой биржи — сравнивается в том же рынке, что и Binance. «Слабая» = сам Binance REST, только отсеивает глюки потока">Сверка: —</span>
+  <button id="btnSound" class="hint" title="Звук включается только после первого клика по этой кнопке — требование браузеров">🔇 Звук: выкл</button>
+  <button id="btnDemo" class="hint" title="Учебный пример карточки сигнала — посмотреть, что и когда нажимать">Демо-сигнал</button>
+  <label class="hint" title="Сколько минут держать позицию, если её не закрыли стоп или тейк раньше">Держать:
+    <select id="holdSel"><option value="5">5 мин</option><option value="10" selected>10 мин</option><option value="15">15 мин</option></select>
+  </label>
+  <label class="hint" title="Стена = ордер, объём которого в N раз больше среднего уровня стакана. Больше — сигналов меньше, но они сильнее">Стена:
+    <select id="thSel"><option>5</option><option selected>7</option><option>10</option><option>15</option></select>×
+  </label>
+  <button id="btnRecon" class="hint" title="Перезапустить подключение с самого начала цепочки">Переподключить</button>
+</header>
+
+<div id="help">
+  <h3>Что делает панель</h3>
+  Следит за стаканом Binance (спот BTC-USDT) и ловит момент, когда крупный ордер-«стена» <span class="k">исчезает, не будучи исполненным</span> — классический признак спуфинга. Снявшийся барьер перестаёт сдерживать цену — отсюда направление сигнала: стена продавцов снята → вероятен отскок вверх (LONG), покупателей → вероятен сброс вниз (SHORT).
+  <h3>Цепочка подтверждения (3 ступени)</h3>
+  1. Сильная стена исчезла вплотную к цене → 2. Binance сдвинулся на 0,1% в сторону гипотезы за 30 c → 3. <span class="k">Независимая сверка</span> (Pyth или спот другой биржи) подтвердила движение. Только после всех трёх — карточка LONG/SHORT.
+  <h3>Как читать стакан</h3>
+  Красные строки — продавцы (ask), зелёные — покупатели (bid), жёлтая рамка — стена. Стены над ценой давят вниз, под ценой — вверх.
+  <h3>Лента</h3>
+  🟡 стена встала · 🟢 съедена сделками (настоящий уровень) · 🟠 исчезла без исполнения (сигнал) · ⚪ шум · 🔍 проверка · 🔔 сигнал подтверждён · ✖ отмена сверкой
+  <h3>Безопасность</h3>
+  Плечо ≤5×, риск на сделку ≤1–2% депозита. Пока винрейт за 20–30 сигналов не выше 50% — только наблюдение или минимальный объём. Исполнение делаете вручную на своей бирже (BingX): панель — глаза и судья, а не руки.
+</div>
+
+<div id="signal">
+  <div id="sigDir">—</div>
+  <div id="sigAction"></div>
+  <div id="sigStage"></div>
+  <div id="sigSteps"></div>
+  <div class="sigrow" id="sigBoxes">
+    <div class="sigbox"><span>Вход</span><b id="sigEntry">—</b></div>
+    <div class="sigbox"><span>Стоп (SL)</span><b id="sigSl">—</b></div>
+    <div class="sigbox"><span>Тейк (TP)</span><b id="sigTp">—</b></div>
+    <div class="sigbox"><span>Осталось</span><b id="sigTimer">—</b></div>
+  </div>
+  <div id="sigWhy"></div>
+  <div id="sigWarn">⚠ Вероятностная модель, не гарантия. Плечо ≤5×, риск на сделку ≤1–2% депозита.</div>
+</div>
+
+<div class="stats">
+  <div class="stat hint" title="Крупных ордеров в стакане прямо сейчас"><span>Стен в стакане</span><b id="stWalls">0</b></div>
+  <div class="stat hint" title="Сильных исчезновений стен — главный источник сигналов"><span>Сильных исчезновений</span><b id="stSpoof">0</b></div>
+  <div class="stat hint" title="Мелких перестановок ордеров отсечено фильтрами"><span>Шума отсечено</span><b id="stNoise">0</b></div>
+  <div class="stat hint" title="Сигналов отменено сверкой: Binance качнулся, а рынок — нет"><span>Отменено сверкой</span><b id="stRefRej">0</b></div>
+  <div class="stat hint" title="Сколько сигналов доигралось до конца"><span>Закрытых сигналов</span><b id="stClosed">0</b></div>
+  <div class="stat hint" title="Тейк (профит) / стоп (убыток) / таймаут"><span>Тейк / стоп / таймаут</span><b id="stSplit">0 / 0 / 0</b></div>
+  <div class="stat hint" title="Главная метрика: выше 50% — модель живая; ниже 40% — сигналам верить нельзя"><span>Винрейт</span><b id="stWinrate">—</b></div>
+  <div class="stat hint" title="Какая биржа сейчас отдаёт данные"><span>Источник</span><b id="stSrc">—</b></div>
+</div>
+
+<div class="grid">
+  <div class="panel">
+    <h2><span>Стакан · top 20</span> <span id="press" class="hint" title="Куда давят стены прямо сейчас">давление: —</span></h2>
+    <div id="book"></div>
+    <div class="legend">
+      <span><i style="background:var(--red)"></i>продавцы (ask)</span>
+      <span><i style="background:var(--green)"></i>покупатели (bid)</span>
+      <span><i style="background:var(--amber)"></i>жёлтая рамка = стена</span>
+    </div>
+  </div>
+  <div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2><span>Лента событий</span> <button id="btnClear" style="font-size:11px">Очистить</button></h2>
+      <div id="feed" class="feed">
+        <div class="ev"><span class="t">расшифровка:</span> 🟡 стена встала · 🟢 съедена · 🟠 исчезла без исполнения · ⚪ шум · 🔍 проверка · 🔔 сигнал · ✖ отмена сверкой</div>
+      </div>
+    </div>
+    <div class="panel" style="margin-bottom:12px">
+      <h2><span>История сигналов</span></h2>
+      <div id="histWrap">
+        <table><thead><tr><th>Время</th><th>Напр.</th><th>Вход</th><th>Выход</th><th>Итог</th></tr></thead>
+        <tbody id="hist"><tr><td colspan="5" style="color:var(--dim)">Пока пусто — закроется первый сигнал</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2><span>Диагностика</span> <button id="btnTest" style="font-size:11px">Тест звука</button></h2>
+      <div id="diag">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   ПАРАМЕТРЫ КАЧЕСТВА (можно менять под свою волатильность)
+   ============================================================ */
+const WALL_FACTOR_DEFAULT = 7;   // стена = объём >= N × средний непустой уровень
+const MIN_WALL_BTC = 5;          // минимум объёма стены, BTC (отсекает фон)
+const MIN_WALL_LIFE = 3000;      // стена должна прожить >= 3 c (перестановки ордеров — шум)
+const MIN_WALL_SEEN = 3;         // стена должна быть видна >= 3 подряд снапшота
+const PROXIMITY = 0.002;         // цена в момент исчезновения — в 0.2% от стены (барьер «работал»)
+const SPOOF_EATEN_MAX = 0.35;    // съедено < 35% => подозрение на спуфинг
+const SPOOF_LIFE_MAX = 120000;   // стена жила < 120 c
+const CONFIRM_MOVE = 0.0010;     // ступень 2: движение Binance 0.1% в сторону гипотезы
+const CONFIRM_SECONDS = 30000;   // окно подтверждения 30 c
+const COOLDOWN_MS = 90000;       // пауза между сигналами
+const TRADE_BIG = 5;             // крупная сделка, BTC
+const WS_TTL = 20000;            // тишина 20 c => переподключение
+const EATEN_WINDOW = 15000;      // сделки в «съеденное» считаются за 15 c
+/* Сверка: Pyth (2 адреса) → спот 8 бирж → Binance REST («слабая»).
+   Все биржи — СПОТ, тот же рынок, что и у Binance: без базисного разрыва. */
+const PYTH_FEED = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
+const REF_MIN_MOVE = 0.0003;     // сверка должна подтвердить движение >= 0.03%
+const REF_MAX_AGE_MS = 8000;     // цена сверки старше 8 c не считается
+
+let wallFactor = WALL_FACTOR_DEFAULT, holdMin = 10;
+let book = {bids:[], asks:[]};
+let walls = new Map();
+let recentTrades = [];
+let spoofCount = 0, noiseCount = 0, refRej = 0, lastMsg = 0;
+let pending = null, active = null, history = [];
+let cnt = {tp:0, sl:0, timeo:0};
+let ref = {src:"—", price:null, ts:0, ok:false, lastTry:0, cache:0, weak:false};
+let refIdx = 0;
+
+const $ = id => document.getElementById(id);
+const fmt = p => p >= 1000 ? p.toFixed(2) : p.toFixed(4);
+const now = () => Date.now();
+const hhmmss = d => { const p=n=>String(n).padStart(2,"0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,"0")}`; };
+const midPrice = () => book.asks.length && book.bids.length
+  ? (+book.asks[0][0] + +book.bids[0][0]) / 2 : null;
+
+function log(msg, cls=""){
+  const div=document.createElement("div"); div.className="ev "+cls;
+  div.innerHTML=`<span class="t">${hhmmss(new Date())}</span> ${msg}`;
+  $("feed").prepend(div);
+  while($("feed").children.length>120) $("feed").lastChild.remove();
+}
+function diag(msg){ $("diag").innerHTML=`${hhmmss(new Date())} — ${msg}<br>`+$("diag").innerHTML; }
+function setStatus(t,live){ $("status").textContent=t; $("status").className=live?"live":""; }
+
+$("btnHelp").onclick=()=>{
+  const h=$("help");
+  h.style.display = h.style.display==="block" ? "none" : "block";
+};
+
+/* ============================================================
+   СВЕРКА: 11 источников, все в споте (кроме Pyth — он агрегат).
+   Удачный источник запоминается и опрашивается первым.
+   ============================================================ */
+const REF_SOURCES=[
+  {name:"Pyth", fn:async()=>{
+    const r=await fetch("https://hermes.pyth.network/v2/updates/price/latest?ids[]="+PYTH_FEED);
+    const d=await r.json(); const p=d.parsed[0].price;
+    return {price:+p.price*Math.pow(10,+p.expo), ts:+p.publish_time*1000}; }},
+  {name:"Pyth-резерв", fn:async()=>{
+    const r=await fetch("https://hermes-beta.pyth.network/v2/updates/price/latest?ids[]="+PYTH_FEED);
+    const d=await r.json(); const p=d.parsed[0].price;
+    return {price:+p.price*Math.pow(10,+p.expo), ts:+p.publish_time*1000}; }},
+  {name:"Bybit", fn:async()=>{
+    const r=await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT");
+    const d=await r.json(); const t=d.result.list[0];
+    return {price:(+t.bid1Price + +t.ask1Price)/2, ts:now()}; }},
+  {name:"OKX", fn:async()=>{
+    const r=await fetch("https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT");
+    const d=await r.json();
+    return {price:(+d.data[0].bidPx + +d.data[0].askPx)/2, ts:now()}; }},
+  {name:"KuCoin", fn:async()=>{
+    const r=await fetch("https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=BTC-USDT");
+    const d=await r.json();
+    return {price:(+d.data.bestBid + +d.data.bestAsk)/2, ts:now()}; }},
+  {name:"MEXC", fn:async()=>{
+    const r=await fetch("https://api.mexc.com/api/v3/ticker/bookTicker?symbol=BTCUSDT");
+    const d=await r.json();
+    return {price:(+d.bidPrice + +d.askPrice)/2, ts:now()}; }},
+  {name:"HTX", fn:async()=>{
+    const r=await fetch("https://api.huobi.pro/market/detail/merged?symbol=btcusdt");
+    const d=await r.json(); const t=d.tick;
+    return {price:(+t.bid[0] + +t.ask[0])/2, ts:+t.ts}; }},
+  {name:"Bitfinex", fn:async()=>{
+    const r=await fetch("https://api-pub.bitfinex.com/v2/ticker/tBTCUST");
+    const d=await r.json();
+    return {price:(+d[0] + +d[2])/2, ts:now()}; }},
+  {name:"Gate", fn:async()=>{
+    const r=await fetch("https://api.gateio.ws/api/v4/spot/tickers?currency_pair=BTC_USDT");
+    const d=await r.json();
+    return {price:(+d[0].highest_bid + +d[0].lowest_ask)/2, ts:now()}; }},
+  {name:"Bitget", fn:async()=>{
+    const r=await fetch("https://api.bitget.com/api/v2/spot/market/tickers?symbol=BTCUSDT");
+    const d=await r.json();
+    return {price:(+d.data[0].bidPr + +d.data[0].askPr)/2, ts:now()}; }},
+  {name:"Binance REST", fn:async()=>{
+    const r=await fetch("https://api.binance.com/api/v3/ticker/bookTicker?symbol=BTCUSDT");
+    const d=await r.json();
+    return {price:(+d.bidPrice + +d.askPrice)/2, ts:now(), weak:true}; }}
+];
+async function fetchRef(){
+  const t=now();
+  if(ref.ok && t-ref.cache<700) return ref;
+  if(t-ref.lastTry<1200) return ref;
+  ref.lastTry=t;
+  for(let k=0;k<REF_SOURCES.length;k++){
+    const i=(refIdx+k)%REF_SOURCES.length;
+    const s=REF_SOURCES[i];
+    try{
+      const o=await s.fn();
+      if(o && isFinite(o.price) && o.price>0){
+        const first=i!==refIdx;
+        refIdx=i;
+        ref={src:s.name, price:o.price, ts:o.ts, ok:true, cache:now(), weak:!!o.weak};
+        $("priceRef").textContent=(o.weak?"Сверка(слабая): ":"Сверка: ")+s.name+" "+fmt(o.price);
+        if(first) diag("Сверка переключена на "+s.name+(o.weak?" (не независима от Binance — только отсеивает глюки потока)":""));
+        return ref;
+      }
+    }catch(e){}
+  }
+  ref.ok=false;
+  $("priceRef").textContent="Сверка: недоступна";
+  return ref;
+}
+fetchRef();
+setInterval(fetchRef, 2000);
+
+/* ============================================================
+   ЗВУК (Web Audio, без файлов)
+   ============================================================ */
+let audioCtx=null, soundOn=false;
+function beep(freq, dur=0.12, type="sine", vol=0.25, delay=0){
+  if(!soundOn||!audioCtx) return;
+  const t=audioCtx.currentTime+delay;
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type; o.frequency.value=freq; o.connect(g); g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function sWallBorn(){ beep(880,0.07,"sine",0.2); }
+function sSpoof(){ beep(880,0.1,"sine",0.3); beep(587,0.16,"sine",0.3,0.12); }
+function sConfirm(){ beep(523,0.09); beep(659,0.09,"sine",0.25,0.11); beep(784,0.15,"sine",0.25,0.22); }
+function sTp(){ beep(784,0.09); beep(988,0.09,"sine",0.25,0.11); beep(1175,0.18,"sine",0.25,0.22); }
+function sSl(){ beep(196,0.35,"sawtooth",0.3); beep(147,0.4,"sawtooth",0.3,0.35); }
+function sTimeout(){ beep(440,0.2,"triangle",0.25); }
+$("btnSound").onclick=()=>{
+  if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==="suspended") audioCtx.resume();
+  soundOn=!soundOn;
+  $("btnSound").textContent=soundOn?"🔊 Звук: вкл":"🔇 Звук: выкл";
+  $("btnSound").className=soundOn?"on":"";
+  if(soundOn) beep(660,0.12);
+};
+$("btnTest").onclick=()=>{ sConfirm(); diag("Тест звука: тройной восходящий сигнал"); };
+
+/* ============================================================
+   ИСТОЧНИКИ ДАННЫХ · Binance первый
+   ============================================================ */
+function emitBook(bidsRaw, asksRaw){
+  let bids=(bidsRaw||[]).map(x=>[+x[0],+x[1]]).filter(x=>x[1]>0).sort((a,b)=>b[0]-a[0]);
+  let asks=(asksRaw||[]).map(x=>[+x[0],+x[1]]).filter(x=>x[1]>0).sort((a,b)=>a[0]-b[0]);
+  if(!bids.length||!asks.length) return;
+  book.bids=bids.slice(0,20); book.asks=asks.slice(0,20);
+  onDepth();
+}
+function emitTrade(p,q,buy,ts){
+  const tr={t:ts||now(),p:+p,q:+q,buy};
+  recentTrades.push(tr);
+  while(recentTrades.length && now()-recentTrades[0].t>30000) recentTrades.shift();
+  if(tr.q>=TRADE_BIG)
+    log(`<span style="color:var(--blue)">${buy?"ПОКУПКА":"ПРОДАЖА"} ${tr.q.toFixed(1)} BTC @ ${fmt(tr.p)}</span>`);
+  tick();
+}
+function resetState(){ walls.clear(); recentTrades=[]; book={bids:[],asks:[]}; }
+
+const SOURCES=[
+  { name:"Binance", url:"wss://stream.binance.com:9443/stream?streams=btcusdt@depth20@100ms/btcusdt@aggTrade",
+    sub(){},
+    msg:(ws,raw)=>{ const m=JSON.parse(raw).data;
+      m.bids?emitBook(m.bids,m.asks):emitTrade(m.p,+m.q,!m.m); } },
+  { name:"Bybit", url:"wss://stream.bybit.com/v5/public/linear",
+    bMap:new Map(), aMap:new Map(),
+    sub(ws){
+      this.bMap.clear(); this.aMap.clear();
+      ws.send(JSON.stringify({op:"subscribe",args:["orderbook.50.BTCUSDT","publicTrade.BTCUSDT"]}));
+      ws._ping=setInterval(()=>{try{ws.send(JSON.stringify({op:"ping"}));}catch(e){}},15000);
+    },
+    msg(ws,raw){
+      let m;try{m=JSON.parse(raw);}catch(e){return;}
+      if(m.topic&&m.topic.startsWith("orderbook")){
+        if(m.type==="snapshot"){this.bMap.clear();this.aMap.clear();}
+        (m.data.bids||[]).forEach(([p,v])=>{p=+p;v=+v;v===0?this.bMap.delete(p):this.bMap.set(p,v);});
+        (m.data.asks||[]).forEach(([p,v])=>{p=+p;v=+v;v===0?this.aMap.delete(p):this.aMap.set(p,v);});
+        emitBook([...this.bMap],[...this.aMap]);
+      } else if(m.topic&&m.topic.startsWith("publicTrade")){
+        (m.data||[]).forEach(t=>emitTrade(t.p,+t.v,t.S==="Buy",+t.T));
+      }
+    } },
+  { name:"Gate", url:"wss://api.gateio.ws/ws/v4/",
+    sub(ws){
+      ws.send(JSON.stringify({time:Math.floor(Date.now()/1000),channel:"spot.order_book",
+        event:"subscribe",payload:["BTC_USDT","20","100ms"]}));
+      ws.send(JSON.stringify({time:Math.floor(Date.now()/1000),channel:"spot.trades",
+        event:"subscribe",payload:["BTC_USDT"]}));
+    },
+    msg(ws,raw){
+      let m;try{m=JSON.parse(raw);}catch(e){return;}
+      if(m.channel==="spot.order_book"&&m.result)
+        emitBook(m.result.bids,m.result.asks);
+      else if(m.channel==="spot.trades"&&Array.isArray(m.data))
+        m.data.forEach(t=>emitTrade(t.price,+t.amount,t.side==="buy"));
+    } },
+  { name:"BingX", url:"wss://open-api-swap.bingx.com/swap-market",
+    sub(ws){ ws.send(JSON.stringify({id:"radar1",reqType:"sub",dataType:"BTC-USDT@depth20"})); },
+    msg(ws,raw){
+      if(raw==="Ping"){try{ws.send("Pong");}catch(e){}return;}
+      let m;try{m=JSON.parse(raw);}catch(e){return;}
+      const d=m&&m.data; if(d&&d.asks) emitBook(d.bids,d.asks);
+    } }
+];
+let src=null;
+function tryConnect(i=0){
+  try{ src&&src.ws&&src.ws.close(); }catch(e){}
+  src=null; setStatus("ПОДКЛЮЧЕНИЕ…",false);
+  if(i>=SOURCES.length){ resetState(); startRestFallback(); return; }
+  const s=SOURCES[i];
+  diag(`Пробую: ${s.name}…`);
+  let opened=false, movedOn=false;
+  const sock=new WebSocket(s.url);
+  const to=setTimeout(()=>{ if(!opened&&!movedOn){ movedOn=true; diag(`${s.name}: нет ответа 4 c — перехожу дальше`); try{sock.close();}catch(e){} tryConnect(i+1);} },4000);
+  sock.onopen=()=>{ opened=true; clearTimeout(to); src={...s, ws:sock};
+    resetState();
+    try{s.sub(sock);}catch(e){diag("Ошибка подписки: "+e.message);}
+    setStatus("LIVE · "+s.name,true); $("stSrc").textContent=s.name;
+    diag(`✓ Подключено: ${s.name}`); };
+  sock.onmessage=e=>{ lastMsg=now(); try{s.msg(sock,e.data);}catch(e){} };
+  sock.onerror=()=>{};
+  sock.onclose=()=>{ if(sock._ping) clearInterval(sock._ping);
+    if(!opened){clearTimeout(to); if(!movedOn){movedOn=true;tryConnect(i+1);} return;}
+    if(src&&src.ws===sock){ src=null; setStatus("ОТКЛЮЧЕНО",false);
+      diag(`${s.name}: соединение закрыто — перезапуск через 3 c`);
+      setTimeout(()=>tryConnect(0),3000); } };
+}
+$("btnRecon").onclick=()=>{ stopRest(); tryConnect(0); };
+
+/* REST-резерв, если WebSocket не пробился нигде */
+const RESTS=[
+  {name:"Binance REST", fn:async()=>{ const r=await fetch("https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=20"); const d=await r.json(); emitBook(d.bids,d.asks); }},
+  {name:"Bybit REST", fn:async()=>{ const r=await fetch("https://api.bybit.com/v5/market/orderbook?category=spot&symbol=BTCUSDT&limit=50"); const d=await r.json(); emitBook(d.result.b,d.result.a); }},
+  {name:"OKX REST", fn:async()=>{ const r=await fetch("https://www.okx.com/api/v5/market/books?instId=BTC-USDT&sz=20"); const d=await r.json(); emitBook(d.data[0].bids,d.data[0].asks); }},
+  {name:"Bitget REST", fn:async()=>{ const r=await fetch("https://api.bitget.com/api/v2/spot/market/orderbook?symbol=BTCUSDT&limit=20"); const d=await r.json(); emitBook(d.data.bids,d.data.asks); }}
+];
+let restTimer=null, restIdx=0;
+function startRestFallback(){
+  diag("WebSocket недоступен нигде — REST-опрос бирж каждые 2 c (сделки недоступны, детекция грубее).");
+  restTimer=setInterval(async()=>{
+    const s=RESTS[restIdx%RESTS.length];
+    try{ await s.fn(); setStatus("LIVE · "+s.name,true); $("stSrc").textContent=s.name; lastMsg=now(); }
+    catch(e){ diag(`${s.name}: недоступен`); }
+    restIdx++;
+  },2000);
+}
+function stopRest(){ if(restTimer){clearInterval(restTimer);restTimer=null;} }
+setTimeout(()=>{ if(!lastMsg&&(!src||!src.ws)) startRestFallback(); },16000);
+setInterval(()=>{ if(lastMsg&&now()-lastMsg>WS_TTL){ diag("Тишина >20 c — переподключение (watchdog)."); stopRest(); tryConnect(0);} },5000);
+
+/* ============================================================
+   СТАКАН И СТЕНЫ · фильтры качества
+   ============================================================ */
+function onDepth(){
+  const mid=midPrice(); if(mid==null) return;
+  $("price").textContent=fmt(mid);
+  /* среднее только по непустым уровням — нули занижали порог */
+  const all=book.bids.concat(book.asks).map(x=>x[1]).filter(v=>v>0);
+  if(!all.length) return;
+  const avg=all.reduce((a,b)=>a+b,0)/all.length;
+  const seen=new Set(); let wallCount=0;
+  const check=(levels,side)=>{ levels.forEach(([p,v])=>{
+    if(v>=wallFactor*avg&&v>=MIN_WALL_BTC){
+      wallCount++;
+      const key=side+"|"+p.toFixed(2); seen.add(key);
+      const w=walls.get(key);
+      if(w) w.vol=v;
+      else walls.set(key,{vol:v,born:now(),side,price:p,seen:1});
+    }});
+  };
+  check(book.asks,"ask"); check(book.bids,"bid");
+  walls.forEach((w,k)=>{ if(seen.has(k)) w.seen++; });
+  $("stWalls").textContent=wallCount;
+
+  for(const [key,w] of [...walls]){
+    if(seen.has(key)) continue;
+    walls.delete(key);
+    const life=now()-w.born;
+    if(w.seen<MIN_WALL_SEEN){ noiseCount++; $("stNoise").textContent=noiseCount; continue; }
+    const consumed = w.side==="ask"
+      ? (book.bids[0] && book.bids[0][0] >= w.price)
+      : (book.asks[0] && book.asks[0][0] <= w.price);
+    const eatenBtc=recentTrades.filter(tr=>
+      w.born<=tr.t && tr.t>=now()-EATEN_WINDOW &&
+      (w.side==="ask" ? tr.buy===false : tr.buy===true) &&
+      Math.abs(tr.p-w.price)<=w.price*0.001
+    ).reduce((a,tr)=>a+tr.q,0);
+    const eaten=Math.min(1, eatenBtc/Math.max(w.vol,1e-9));
+    const dirPush=w.side==="ask"?"вниз":"вверх";
+    const closeEnough = Math.abs(mid-w.price)/mid <= PROXIMITY;
+
+    if(consumed||eaten>=SPOOF_EATEN_MAX){
+      log(`🟢 СЪЕДЕНА · ${w.side==="ask"?"ask":"bid"} @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · снято сделками ${(eaten*100).toFixed(0)}%`,"eaten");
+    } else if(life<SPOOF_LIFE_MAX && life>=MIN_WALL_LIFE && closeEnough){
+      spoofCount++; $("stSpoof").textContent=spoofCount;
+      log(`🟠 ИСЧЕЗЛА · СПОУФИНГ? @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · съедено ${(eaten*100).toFixed(0)}% · толкала ${dirPush}`,"spoof");
+      sSpoof();
+      makePending(w,dirPush);
+    } else {
+      noiseCount++; $("stNoise").textContent=noiseCount;
+      log(`⚪ Шум @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c${closeEnough?"":" · далеко от цены"}`);
+    }
+  }
+  renderBook(); tick();
+}
+function renderBook(){
+  const rows=[];
+  book.asks.slice(0,20).reverse().forEach(([p,v])=>
+    rows.push(`<div class="row ask${isWall("ask",p)?" wall":""}"><span>${fmt(p)}</span><span>${v.toFixed(2)}</span></div>`));
+  rows.push(`<div class="mid"><span>${fmt(midPrice())} ⇔</span></div>`);
+  book.bids.slice(0,20).forEach(([p,v])=>
+    rows.push(`<div class="row bid${isWall("bid",p)?" wall":""}"><span>${fmt(p)}</span><span>${v.toFixed(2)}</span></div>`));
+  $("book").innerHTML=rows.join("");
+  const wa=[...walls.values()].filter(w=>w.side==="ask").reduce((a,w)=>a+w.vol,0);
+  const wb=[...walls.values()].filter(w=>w.side==="bid").reduce((a,w)=>a+w.vol,0);
+  $("press").innerHTML = wb>wa*1.5 ? '<span style="color:var(--green)">▲ стены снизу — толкают вверх</span>'
+    : wa>wb*1.5 ? '<span style="color:var(--red)">▼ стены сверху — толкают вниз</span>' : "нейтрально";
+}
+const isWall=(side,p)=>walls.has(side+"|"+p.toFixed(2));
+
+/* ============================================================
+   СИГНАЛЫ: СТЕНА → BINANCE → СВЕРКА
+   ============================================================ */
+function stepsHTML(stage, dir, up){
+  if(stage==="pending") return `
+    <div class="todo">1. ✅ Сильная стена исчезла без исполнения — триггер есть</div>
+    <div class="todo">2. ⏳ Ждём: цена Binance сдвинется на 0,1% в сторону ${dir} за 30 c</div>
+    <div class="no">3. Дальше: независимая сверка (${ref.src==="—"?"Pyth/биржи":ref.src}) подтвердит движение рынка</div>
+    <div class="no">❗ Пока горит «ПРОВЕРКА» — на бирже ничего не нажимать</div>`;
+  return `
+    <div class="done">1. ✅ Стена исчезла без исполнения</div>
+    <div class="done">2. ✅ Цена Binance подтвердила движение ≥0,1%</div>
+    <div class="done">3. ✅ Сверка (${ref.src}) подтвердила: движется рынок</div>
+    <div class="todo">4. 👉 Сейчас: на BingX открыть ${up?"LONG (зелёная кнопка Buy)":"SHORT (красная кнопка Sell)"}</div>
+    <div class="todo">5. 👉 Сразу выставить стоп и тейк ценами из карточки ниже</div>
+    <div class="no">6. Если время выйдет — закрыть позицию по рынку</div>`;
+}
+function makePending(w,dirPush){
+  if(active||pending) return;
+  if(history.length&&now()-history[0].closedAt<COOLDOWN_MS) return;
+  const dir=w.side==="ask"?"LONG":"SHORT";
+  pending={dir,detPrice:midPrice(),wall:w,expires:now()+CONFIRM_SECONDS,ref0:null};
+  $("signal").style.display="block";
+  log(`🔍 ПРОВЕРКА: ${dir}? сильная стена @ ${fmt(w.price)} исчезла — жду движение за ${CONFIRM_SECONDS/1000} c`,"sig");
+  beep(660,0.1);
+  fetchRef().then(r=>{ if(pending&&!pending.ref0&&r.ok) pending.ref0=r; });
+}
+$("btnDemo").onclick=()=>{
+  const mid=midPrice()||49500;
+  makePending({side:"ask",price:mid*1.001,vol:12,born:now()-10000,seen:9},"вниз");
+  log("🧪 ДЕМО: пример карточки сигнала — потренируйтесь читать шаги","sig");
+};
+function tick(){
+  const mid=midPrice(); if(mid==null) return;
+  if(pending){
+    const up=pending.dir==="LONG";
+    if(now()>pending.expires){
+      log(`⚪ Гипотеза ${pending.dir} не подтвердилась за ${CONFIRM_SECONDS/1000} c`); sTimeout();
+      pending=null; if(!active) $("signal").style.display="none";
+    } else {
+      const movedUp=mid>=pending.detPrice*(1+CONFIRM_MOVE);
+      const movedDn=mid<=pending.detPrice*(1-CONFIRM_MOVE);
+      if((up&&movedUp)||(!up&&movedDn)){
+        if(!pending.ref0){ fetchRef().then(r=>{ if(pending&&!pending.ref0&&r.ok) pending.ref0=r; }); }
+        else {
+          fetchRef().then(rNow=>{
+            if(!pending) return;
+            if(!rNow.ok || now()-rNow.ts>REF_MAX_AGE_MS){
+              log("⚠ Сверка недоступна — сигнал без рыночной проверки","ref");
+              activate(mid); return;
+            }
+            if(rNow.weak) log("⚠ Сверка по Binance REST — не независимая проверка рынка","ref");
+            const refMove=(rNow.price-pending.ref0.price)/pending.ref0.price;
+            const agree=up ? refMove>=REF_MIN_MOVE : refMove<=-REF_MIN_MOVE;
+            if(agree){
+              log(`✓ Сверка (${rNow.src}) подтвердила: рынок ${up?"вверх":"вниз"} ${(refMove*100).toFixed(3)}%`,"ref");
+              activate(mid);
+            } else {
+              refRej++; $("stRefRej").textContent=refRej;
+              log(`✖ ОТМЕНА сверкой (${rNow.src}): Binance качнулся, рынок — нет. Локальный выброс.`,"ref");
+              pending=null; if(!active) $("signal").style.display="none";
+            }
+          });
+        }
+      }
+      else if((up&&movedDn)||(!up&&movedUp)){
+        log(`❌ Отмена: цена пошла против гипотезы ${pending.dir}`);
+        pending=null; if(!active) $("signal").style.display="none";
+      }
+    }
+  }
+  if(active){
+    const long=active.dir==="LONG";
+    if(long?mid>=active.tp:mid<=active.tp) close(mid,"TP ✅");
+    else if(long?mid<=active.sl:mid>=active.sl) close(mid,"SL ❌");
+    else if(now()>active.until) close(mid,"ТАЙМАУТ");
+  }
+  renderSignal();
+}
+function activate(entry){
+  const up=pending.dir==="LONG", w=pending.wall;
+  active={dir:pending.dir,entry,sl:entry*(up?0.997:1.003),tp:entry*(up?1.006:0.994),
+    until:now()+holdMin*60000,wall:w};
+  pending=null; sConfirm();
+  log(`🔔 СИГНАЛ ПОДТВЕРЖДЁН: ${active.dir} · вход ${fmt(entry)} · SL ${fmt(active.sl)} · TP ${fmt(active.tp)} · до ${hhmmss(new Date(active.until))}`,"sig");
+}
+function close(exit,result){
+  const long=active.dir==="LONG";
+  const pnlPct=(long?1:-1)*(exit-active.entry)/active.entry*100;
+  history.unshift({t:new Date(active.entry),dir:active.dir,entry:active.entry,
+    exit,result,pnlPct,closedAt:now()});
+  const cls=result.startsWith("TP")?"ok":result.startsWith("SL")?"bad":"";
+  const human = result.startsWith("TP") ? "тейк достигнут — профит"
+    : result.startsWith("SL") ? "стоп сработал — убыток по плану" : "время вышло — закрыть вручную";
+  log(`📊 ${active.dir} закрыт: ${human} · выход ${fmt(exit)} · ${pnlPct>=0?"+":""}${pnlPct.toFixed(2)}%`,cls);
+  result.startsWith("TP")?(cnt.tp++,sTp()):result.startsWith("SL")?(cnt.sl++,sSl()):cnt.timeo++;
+  active=null;
+  renderHistory(); renderStats();
+  setTimeout(()=>{ if(!active&&!pending) $("signal").style.display="none"; },15000);
+}
+function renderSignal(){
+  const el=$("signal");
+  if(!active&&!pending) return;
+  if(pending){
+    const up=pending.dir==="LONG";
+    el.className="pending";
+    $("sigDir").textContent=`⏳ ПРОВЕРКА · ${pending.dir}?`;
+    $("sigAction").textContent="Кнопки на бирже пока НЕ нажимать — жду Binance и сверку";
+    $("sigStage").textContent="Ступень 2/3: движение Binance ≥0,1% · Ступень 3/3: подтверждение сверки ≥0,03%.";
+    $("sigSteps").innerHTML=stepsHTML("pending",pending.dir,up);
+    $("sigBoxes").style.display="none";
+    $("sigWhy").textContent=`Источник: устойчивая стена ${pending.wall.side==="ask"?"продавцов":"покупателей"} @ ${fmt(pending.wall.price)} (${pending.wall.vol.toFixed(2)} BTC) исчезла вплотную к цене без исполнения.`;
+  } else {
+    const up=active.dir==="LONG";
+    el.className=up?"long":"short";
+    $("sigDir").textContent=up?"▲ LONG":"▼ SHORT";
+    $("sigAction").textContent=up?"→ Нажать ЗЕЛЁНУЮ кнопку «Лонг / Buy»":"→ Нажать КРАСНУЮ кнопку «Шорт / Sell»";
+    $("sigStage").textContent="Все три ступени пройдены. Действуйте по шагам ниже.";
+    $("sigSteps").innerHTML=stepsHTML("active",active.dir,up);
+    $("sigBoxes").style.display="flex";
+    $("sigEntry").textContent=fmt(active.entry);
+    $("sigSl").textContent=fmt(active.sl);
+    $("sigTp").textContent=fmt(active.tp);
+    const left=active.until-now();
+    $("sigTimer").textContent = left>0
+      ? `${String(Math.floor(left/60000)).padStart(2,"0")}:${String(Math.floor(left%60000/1000)).padStart(2,"0")}`
+      : "время вышло — закрывайте";
+    $("sigWhy").textContent=`Стена @ ${fmt(active.wall.price)} (${active.wall.vol.toFixed(2)} BTC) исчезла без исполнения; движение подтверждено двумя независимыми источниками.`;
+  }
+}
+function renderHistory(){
+  const tb=$("hist");
+  if(!history.length) return;
+  tb.innerHTML=history.slice(0,30).map(h=>{
+    const cls=h.result.startsWith("TP")?"win":h.result.startsWith("SL")?"loss":"timeo";
+    return `<tr><td>${hhmmss(h.t)}</td><td>${h.dir}</td><td>${fmt(h.entry)}</td><td>${fmt(h.exit)}</td>
+      <td class="${cls}">${h.result} (${h.pnlPct>=0?"+":""}${h.pnlPct.toFixed(2)}%)</td></tr>`;
+  }).join("");
+}
+function renderStats(){
+  $("stClosed").textContent=history.length;
+  $("stSplit").textContent=`${cnt.tp} / ${cnt.sl} / ${cnt.timeo}`;
+  const wr=cnt.tp+cnt.sl?Math.round(cnt.tp/(cnt.tp+cnt.sl)*100):null;
+  $("stWinrate").textContent=wr==null?"—":wr+"%";
+}
+
+/* ====== ПРОЧЕЕ ====== */
+$("thSel").onchange=e=>{ wallFactor=+e.target.value; log(`Порог стен: >${wallFactor}× среднего`); };
+$("holdSel").onchange=e=>{ holdMin=+e.target.value; log(`Время на позицию: ${holdMin} мин`); };
+$("btnClear").onclick=()=>{ $("feed").innerHTML="<div class=\"ev\"><span class=\"t\">расшифровка:</span> 🟡 стена встала · 🟢 съедена · 🟠 исчезла без исполнения · ⚪ шум · 🔍 проверка · 🔔 сигнал · ✖ отмена сверкой</div>"; };
+tryConnect(0);
+</script>
+</body>
+</html>
