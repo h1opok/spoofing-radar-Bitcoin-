@@ -2,27 +2,43 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Спуфинг-радар v11 · финальная</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Спуфинг-радар v12 · магия</title>
 <style>
 :root{--bg:#0b0e14;--panel:#12161f;--line:#1e2430;--txt:#dbe2ef;--dim:#7a8699;
 --green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;--violet:#a78bfa}
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
 body{background:var(--bg);color:var(--txt);padding:14px;font-size:14px}
+/* магия: затемнение при устаревших данных */
+body.stale .panel, body.stale .stat, body.stale #signal{opacity:.55;filter:grayscale(.4)}
+body.stale #book, body.stale .feed{opacity:.4}
+#netBadge{position:fixed;top:0;left:0;right:0;padding:5px;text-align:center;font-size:12px;
+background:var(--red);color:#fff;display:none;z-index:50}
+#netBadge.warn{background:var(--amber);color:#000}
+/* радарный огонёк */
+#status{padding:3px 10px 3px 22px;border-radius:12px;font-size:12px;background:#444;position:relative}
+#status::before{content:"";position:absolute;left:8px;top:50%;transform:translateY(-50%);
+width:8px;height:8px;border-radius:50%;background:#888}
+#status.live::before{background:var(--green);animation:radar 2s linear infinite}
+@keyframes radar{0%{box-shadow:0 0 0 0 rgba(34,197,94,.7)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+#netQuality{font-size:11px;color:var(--dim)}
 header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 h1{font-size:18px}
-#status{padding:3px 10px;border-radius:12px;font-size:12px;background:#444}
-#status.live{background:var(--green);color:#000}
 select,button{background:var(--panel);color:var(--txt);border:1px solid var(--line);
 border-radius:8px;padding:6px 10px;cursor:pointer}
-#price{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+#price{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;transition:color .4s}
+#price.tickup{color:var(--green)}#price.tickdn{color:var(--red)}
 #priceRef{color:var(--violet);font-size:14px;font-variant-numeric:tabular-nums}
 .stats{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
 .stat b{display:block;font-size:16px}
 #signal{display:none;background:linear-gradient(135deg,#1a2233,#12161f);
 border:2px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
-#signal.long{border-color:var(--green)}#signal.short{border-color:var(--red)}
+#signal.long{border-color:var(--green);animation:glowG 2s ease-in-out infinite}
+#signal.short{border-color:var(--red);animation:glowR 2s ease-in-out infinite}
 #signal.pending{border-color:var(--amber)}
+@keyframes glowG{0%,100%{box-shadow:0 0 6px rgba(34,197,94,.25)}50%{box-shadow:0 0 22px rgba(34,197,94,.55)}}
+@keyframes glowR{0%,100%{box-shadow:0 0 6px rgba(239,68,68,.25)}50%{box-shadow:0 0 22px rgba(239,68,68,.55)}}
 #sigDir{font-size:34px;font-weight:800;letter-spacing:1px}
 #signal.long #sigDir{color:var(--green)}
 #signal.short #sigDir{color:var(--red)}
@@ -43,7 +59,8 @@ border:2px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
 .panel h2{font-size:13px;color:var(--dim);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
 .row{display:flex;justify-content:space-between;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .row.ask{color:var(--red)}.row.bid{color:var(--green)}
-.row.wall{background:rgba(245,158,11,.18);border:1px solid var(--amber)}
+.row.wall{background:rgba(245,158,11,.18);border:1px solid var(--amber);animation:wallPulse 1.2s ease-in-out infinite}
+@keyframes wallPulse{0%,100%{background:rgba(245,158,11,.12)}50%{background:rgba(245,158,11,.3)}}
 .mid{display:flex;justify-content:center;color:var(--dim);padding:4px 0;
 border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:3px 0}
 .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--dim)}
@@ -51,7 +68,6 @@ border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:3p
 .feed{max-height:240px;overflow-y:auto}
 .ev{padding:4px 6px;border-radius:6px;margin-bottom:3px;font-size:12px;font-variant-numeric:tabular-nums}
 .ev .t{color:var(--dim)}
-.ev.born{background:rgba(245,158,11,.12)}
 .ev.spoof{background:rgba(239,68,68,.15)}
 .ev.eaten{background:rgba(34,197,94,.12)}
 .ev.sig{background:rgba(59,130,246,.2);font-weight:600}
@@ -70,38 +86,51 @@ th{color:var(--dim);font-weight:500}
 padding:14px;margin-bottom:12px;line-height:1.6;font-size:13px}
 #help h3{font-size:14px;margin:8px 0 4px}
 #help .k{color:var(--amber)}
+/* магия: конфетти и вспышка стопа */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.spark{position:absolute;font-size:20px;animation:fall 1.4s ease-in forwards}
+@keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(60vh) rotate(220deg);opacity:0}}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;
+box-shadow:inset 0 0 120px 40px rgba(239,68,68,.8)}
+#flash.go{animation:flashA .7s ease-out}
+@keyframes flashA{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
 
+<div id="netBadge">Нет связи с биржей…</div>
+<div id="fx"></div>
+<div id="flash"></div>
+
 <header>
-  <h1>📡 Спуфинг-радар v11</h1>
+  <h1>📡 Спуфинг-радар v12</h1>
   <button id="btnHelp" class="hint" title="Справка: как читать панель и что делать по сигналам">? Помощь</button>
   <span id="status" class="hint" title="Состояние потока данных биржи">—</span>
-  <span id="price" class="hint" title="Цена Binance прямо сейчас (спот BTC-USDT)">—</span>
-  <span id="priceRef" class="hint" title="Эталонная цена для сверки: Pyth (агрегат оракула) или спот другой биржи — сравнивается в том же рынке, что и Binance. «Слабая» = сам Binance REST, только отсеивает глюки потока">Сверка: —</span>
-  <button id="btnSound" class="hint" title="Звук включается только после первого клика по этой кнопке — требование браузеров">🔇 Звук: выкл</button>
-  <button id="btnDemo" class="hint" title="Учебный пример карточки сигнала — посмотреть, что и когда нажимать">Демо-сигнал</button>
+  <span id="netQuality" class="hint" title="Свежесть данных: ОК — поток идёт; слабо — данные запаздывают; НЕТ — показания устарели, панель затемнена">сеть: —</span>
+  <span id="price" class="hint" title="Цена Binance прямо сейчас; зелёная — тик вверх, красная — вниз">—</span>
+  <span id="priceRef" class="hint" title="Эталонная цена для сверки: Pyth или спот другой биржи. «Слабая» = сам Binance REST">Сверка: —</span>
+  <button id="btnSound" class="hint" title="Звук включается только после первого клика по этой кнопке">🔇 Звук: выкл</button>
+  <button id="btnDemo" class="hint" title="Учебный пример карточки сигнала">Демо-сигнал</button>
   <label class="hint" title="Сколько минут держать позицию, если её не закрыли стоп или тейк раньше">Держать:
     <select id="holdSel"><option value="5">5 мин</option><option value="10" selected>10 мин</option><option value="15">15 мин</option></select>
   </label>
-  <label class="hint" title="Стена = ордер, объём которого в N раз больше среднего уровня стакана. Больше — сигналов меньше, но они сильнее">Стена:
+  <label class="hint" title="Стена = ордер, объём которого в N раз больше среднего уровня стакана">Стена:
     <select id="thSel"><option>5</option><option selected>7</option><option>10</option><option>15</option></select>×
   </label>
-  <button id="btnRecon" class="hint" title="Перезапустить подключение с самого начала цепочки">Переподключить</button>
+  <button id="btnRecon" class="hint" title="Перезапустить подключение с самого начала">Переподключить</button>
 </header>
 
 <div id="help">
   <h3>Что делает панель</h3>
-  Следит за стаканом Binance (спот BTC-USDT) и ловит момент, когда крупный ордер-«стена» <span class="k">исчезает, не будучи исполненным</span> — классический признак спуфинга. Снявшийся барьер перестаёт сдерживать цену — отсюда направление сигнала: стена продавцов снята → вероятен отскок вверх (LONG), покупателей → вероятен сброс вниз (SHORT).
+  Следит за стаканом Binance (спот BTC-USDT) и ловит момент, когда крупный ордер-«стена» <span class="k">исчезает, не будучи исполненным</span> — признак спуфинга. Снявшийся барьер перестаёт сдерживать цену: стена продавцов → вероятен LONG, покупателей → вероятен SHORT.
   <h3>Цепочка подтверждения (3 ступени)</h3>
-  1. Сильная стена исчезла вплотную к цене → 2. Binance сдвинулся на 0,1% в сторону гипотезы за 30 c → 3. <span class="k">Независимая сверка</span> (Pyth или спот другой биржи) подтвердила движение. Только после всех трёх — карточка LONG/SHORT.
-  <h3>Как читать стакан</h3>
-  Красные строки — продавцы (ask), зелёные — покупатели (bid), жёлтая рамка — стена. Стены над ценой давят вниз, под ценой — вверх.
+  1. Сильная стена исчезла вплотную к цене → 2. Binance сдвинулся на 0,1% за 30 c → 3. <span class="k">Независимая сверка</span> подтвердила движение. Только после всех трёх — карточка LONG/SHORT.
+  <h3>Сеть и устаревшие данные</h3>
+  Индикатор «сеть» рядом со статусом: <span class="k">ОК</span> — данные живые; <span class="k">слабо</span> — поток запаздывает; <span class="k">НЕТ</span> — панель затемнена, показания устарели, доверять им нельзя. Без интернета направлений не существует — только история.
   <h3>Лента</h3>
-  🟡 стена встала · 🟢 съедена сделками (настоящий уровень) · 🟠 исчезла без исполнения (сигнал) · ⚪ шум · 🔍 проверка · 🔔 сигнал подтверждён · ✖ отмена сверкой
+  🟡 стена встала · 🟢 съедена сделками · 🟠 исчезла без исполнения (сигнал) · ⚪ шум · 🔍 проверка · 🔔 сигнал · ✖ отмена сверкой
   <h3>Безопасность</h3>
-  Плечо ≤5×, риск на сделку ≤1–2% депозита. Пока винрейт за 20–30 сигналов не выше 50% — только наблюдение или минимальный объём. Исполнение делаете вручную на своей бирже (BingX): панель — глаза и судья, а не руки.
+  Плечо ≤5×, риск на сделку ≤1–2% депозита. Пока винрейт за 20–30 сигналов не выше 50% — только наблюдение или минимальный объём.
 </div>
 
 <div id="signal">
@@ -137,7 +166,7 @@ padding:14px;margin-bottom:12px;line-height:1.6;font-size:13px}
     <div class="legend">
       <span><i style="background:var(--red)"></i>продавцы (ask)</span>
       <span><i style="background:var(--green)"></i>покупатели (bid)</span>
-      <span><i style="background:var(--amber)"></i>жёлтая рамка = стена</span>
+      <span><i style="background:var(--amber)"></i>жёлтая рамка = стена (пульсирует)</span>
     </div>
   </div>
   <div>
@@ -164,32 +193,23 @@ padding:14px;margin-bottom:12px;line-height:1.6;font-size:13px}
 <script>
 "use strict";
 /* ============================================================
-   ПАРАМЕТРЫ КАЧЕСТВА (можно менять под свою волатильность)
+   ПАРАМЕТРЫ КАЧЕСТВА
    ============================================================ */
-const WALL_FACTOR_DEFAULT = 7;   // стена = объём >= N × средний непустой уровень
-const MIN_WALL_BTC = 5;          // минимум объёма стены, BTC (отсекает фон)
-const MIN_WALL_LIFE = 3000;      // стена должна прожить >= 3 c (перестановки ордеров — шум)
-const MIN_WALL_SEEN = 3;         // стена должна быть видна >= 3 подряд снапшота
-const PROXIMITY = 0.002;         // цена в момент исчезновения — в 0.2% от стены (барьер «работал»)
-const SPOOF_EATEN_MAX = 0.35;    // съедено < 35% => подозрение на спуфинг
-const SPOOF_LIFE_MAX = 120000;   // стена жила < 120 c
-const CONFIRM_MOVE = 0.0010;     // ступень 2: движение Binance 0.1% в сторону гипотезы
-const CONFIRM_SECONDS = 30000;   // окно подтверждения 30 c
-const COOLDOWN_MS = 90000;       // пауза между сигналами
-const TRADE_BIG = 5;             // крупная сделка, BTC
-const WS_TTL = 20000;            // тишина 20 c => переподключение
-const EATEN_WINDOW = 15000;      // сделки в «съеденное» считаются за 15 c
-/* Сверка: Pyth (2 адреса) → спот 8 бирж → Binance REST («слабая»).
-   Все биржи — СПОТ, тот же рынок, что и у Binance: без базисного разрыва. */
+const WALL_FACTOR_DEFAULT = 7, MIN_WALL_BTC = 5;
+const MIN_WALL_LIFE = 3000, MIN_WALL_SEEN = 3, PROXIMITY = 0.002;
+const SPOOF_EATEN_MAX = 0.35, SPOOF_LIFE_MAX = 120000;
+const CONFIRM_MOVE = 0.0010, CONFIRM_SECONDS = 30000, COOLDOWN_MS = 90000;
+const TRADE_BIG = 5, WS_TTL = 20000, EATEN_WINDOW = 15000;
 const PYTH_FEED = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
-const REF_MIN_MOVE = 0.0003;     // сверка должна подтвердить движение >= 0.03%
-const REF_MAX_AGE_MS = 8000;     // цена сверки старше 8 c не считается
+const REF_MIN_MOVE = 0.0003, REF_MAX_AGE_MS = 8000;
+/* магия: пороги сети */
+const NET_WARN_MS = 4000, NET_DEAD_MS = WS_TTL;
 
 let wallFactor = WALL_FACTOR_DEFAULT, holdMin = 10;
 let book = {bids:[], asks:[]};
 let walls = new Map();
 let recentTrades = [];
-let spoofCount = 0, noiseCount = 0, refRej = 0, lastMsg = 0;
+let spoofCount = 0, noiseCount = 0, refRej = 0, lastMsg = 0, lastPrice = null;
 let pending = null, active = null, history = [];
 let cnt = {tp:0, sl:0, timeo:0};
 let ref = {src:"—", price:null, ts:0, ok:false, lastTry:0, cache:0, weak:false};
@@ -211,15 +231,54 @@ function log(msg, cls=""){
 }
 function diag(msg){ $("diag").innerHTML=`${hhmmss(new Date())} — ${msg}<br>`+$("diag").innerHTML; }
 function setStatus(t,live){ $("status").textContent=t; $("status").className=live?"live":""; }
-
 $("btnHelp").onclick=()=>{
   const h=$("help");
   h.style.display = h.style.display==="block" ? "none" : "block";
 };
 
 /* ============================================================
-   СВЕРКА: 11 источников, все в споте (кроме Pyth — он агрегат).
-   Удачный источник запоминается и опрашивается первым.
+   МАГИЯ: сеть, вспышки, конфетти, вибрация
+   ============================================================ */
+setInterval(()=>{
+  const el=now()-lastMsg;
+  const nq=$("netQuality");
+  if(!lastMsg){ nq.textContent="сеть: —"; }
+  else if(el<NET_WARN_MS){ nq.textContent="сеть: ОК"; nq.style.color="var(--green)";
+    document.body.classList.remove("stale"); $("netBadge").style.display="none"; }
+  else if(el<NET_DEAD_MS){ nq.textContent="сеть: слабо"; nq.style.color="var(--amber)";
+    document.body.classList.remove("stale");
+    $("netBadge").textContent="Данные запаздывают ("+Math.round(el/1000)+" c)"; $("netBadge").style.display="block"; $("netBadge").className="warn"; }
+  else { nq.textContent="сеть: НЕТ"; nq.style.color="var(--red)";
+    document.body.classList.add("stale");
+    $("netBadge").textContent="Нет связи "+Math.round(el/1000)+" c — показания устарели"; $("netBadge").style.display="block"; $("netBadge").className=""; }
+},1000);
+function priceFlash(newP){
+  const el=$("price");
+  if(lastPrice!=null && newP!==lastPrice){
+    el.classList.remove("tickup","tickdn");
+    void el.offsetWidth; /* перезапуск анимации */
+    el.classList.add(newP>lastPrice?"tickup":"tickdn");
+    setTimeout(()=>el.classList.remove("tickup","tickdn"),450);
+  }
+  lastPrice=newP;
+}
+function vibrate(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+function confetti(emoji){
+  const fx=$("fx");
+  for(let i=0;i<18;i++){
+    const s=document.createElement("span");
+    s.className="spark"; s.textContent=emoji;
+    s.style.left=(5+Math.random()*90)+"vw";
+    s.style.top=(Math.random()*20)+"vh";
+    s.style.animationDelay=(Math.random()*0.4)+"s";
+    fx.appendChild(s);
+    setTimeout(()=>s.remove(),2000);
+  }
+}
+function flashRed(){ const f=$("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+
+/* ============================================================
+   СВЕРКА: 11 источников, удачный запоминается
    ============================================================ */
 const REF_SOURCES=[
   {name:"Pyth", fn:async()=>{
@@ -282,7 +341,7 @@ async function fetchRef(){
         refIdx=i;
         ref={src:s.name, price:o.price, ts:o.ts, ok:true, cache:now(), weak:!!o.weak};
         $("priceRef").textContent=(o.weak?"Сверка(слабая): ":"Сверка: ")+s.name+" "+fmt(o.price);
-        if(first) diag("Сверка переключена на "+s.name+(o.weak?" (не независима от Binance — только отсеивает глюки потока)":""));
+        if(first) diag("Сверка переключена на "+s.name+(o.weak?" (не независима от Binance)":""));
         return ref;
       }
     }catch(e){}
@@ -295,7 +354,7 @@ fetchRef();
 setInterval(fetchRef, 2000);
 
 /* ============================================================
-   ЗВУК (Web Audio, без файлов)
+   ЗВУК
    ============================================================ */
 let audioCtx=null, soundOn=false;
 function beep(freq, dur=0.12, type="sine", vol=0.25, delay=0){
@@ -306,7 +365,6 @@ function beep(freq, dur=0.12, type="sine", vol=0.25, delay=0){
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.start(t); o.stop(t+dur+0.05);
 }
-function sWallBorn(){ beep(880,0.07,"sine",0.2); }
 function sSpoof(){ beep(880,0.1,"sine",0.3); beep(587,0.16,"sine",0.3,0.12); }
 function sConfirm(){ beep(523,0.09); beep(659,0.09,"sine",0.25,0.11); beep(784,0.15,"sine",0.25,0.22); }
 function sTp(){ beep(784,0.09); beep(988,0.09,"sine",0.25,0.11); beep(1175,0.18,"sine",0.25,0.22); }
@@ -320,7 +378,7 @@ $("btnSound").onclick=()=>{
   $("btnSound").className=soundOn?"on":"";
   if(soundOn) beep(660,0.12);
 };
-$("btnTest").onclick=()=>{ sConfirm(); diag("Тест звука: тройной восходящий сигнал"); };
+$("btnTest").onclick=()=>{ sConfirm(); vibrate(40); diag("Тест звука + вибрация"); };
 
 /* ============================================================
    ИСТОЧНИКИ ДАННЫХ · Binance первый
@@ -412,7 +470,6 @@ function tryConnect(i=0){
 }
 $("btnRecon").onclick=()=>{ stopRest(); tryConnect(0); };
 
-/* REST-резерв, если WebSocket не пробился нигде */
 const RESTS=[
   {name:"Binance REST", fn:async()=>{ const r=await fetch("https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=20"); const d=await r.json(); emitBook(d.bids,d.asks); }},
   {name:"Bybit REST", fn:async()=>{ const r=await fetch("https://api.bybit.com/v5/market/orderbook?category=spot&symbol=BTCUSDT&limit=50"); const d=await r.json(); emitBook(d.result.b,d.result.a); }},
@@ -439,7 +496,7 @@ setInterval(()=>{ if(lastMsg&&now()-lastMsg>WS_TTL){ diag("Тишина >20 c �
 function onDepth(){
   const mid=midPrice(); if(mid==null) return;
   $("price").textContent=fmt(mid);
-  /* среднее только по непустым уровням — нули занижали порог */
+  priceFlash(mid);
   const all=book.bids.concat(book.asks).map(x=>x[1]).filter(v=>v>0);
   if(!all.length) return;
   const avg=all.reduce((a,b)=>a+b,0)/all.length;
@@ -527,13 +584,13 @@ function makePending(w,dirPush){
   pending={dir,detPrice:midPrice(),wall:w,expires:now()+CONFIRM_SECONDS,ref0:null};
   $("signal").style.display="block";
   log(`🔍 ПРОВЕРКА: ${dir}? сильная стена @ ${fmt(w.price)} исчезла — жду движение за ${CONFIRM_SECONDS/1000} c`,"sig");
-  beep(660,0.1);
+  beep(660,0.1); vibrate(25);
   fetchRef().then(r=>{ if(pending&&!pending.ref0&&r.ok) pending.ref0=r; });
 }
 $("btnDemo").onclick=()=>{
   const mid=midPrice()||49500;
   makePending({side:"ask",price:mid*1.001,vol:12,born:now()-10000,seen:9},"вниз");
-  log("🧪 ДЕМО: пример карточки сигнала — потренируйтесь читать шаги","sig");
+  log("🧪 ДЕМО: пример карточки сигнала","sig");
 };
 function tick(){
   const mid=midPrice(); if(mid==null) return;
@@ -586,7 +643,7 @@ function activate(entry){
   const up=pending.dir==="LONG", w=pending.wall;
   active={dir:pending.dir,entry,sl:entry*(up?0.997:1.003),tp:entry*(up?1.006:0.994),
     until:now()+holdMin*60000,wall:w};
-  pending=null; sConfirm();
+  pending=null; sConfirm(); vibrate([30,60,30]);
   log(`🔔 СИГНАЛ ПОДТВЕРЖДЁН: ${active.dir} · вход ${fmt(entry)} · SL ${fmt(active.sl)} · TP ${fmt(active.tp)} · до ${hhmmss(new Date(active.until))}`,"sig");
 }
 function close(exit,result){
@@ -598,7 +655,9 @@ function close(exit,result){
   const human = result.startsWith("TP") ? "тейк достигнут — профит"
     : result.startsWith("SL") ? "стоп сработал — убыток по плану" : "время вышло — закрыть вручную";
   log(`📊 ${active.dir} закрыт: ${human} · выход ${fmt(exit)} · ${pnlPct>=0?"+":""}${pnlPct.toFixed(2)}%`,cls);
-  result.startsWith("TP")?(cnt.tp++,sTp()):result.startsWith("SL")?(cnt.sl++,sSl()):cnt.timeo++;
+  if(result.startsWith("TP")){ cnt.tp++; sTp(); confetti("✨"); vibrate([20,40,20]); }
+  else if(result.startsWith("SL")){ cnt.sl++; sSl(); flashRed(); vibrate(200); }
+  else { cnt.timeo++; sTimeout(); }
   active=null;
   renderHistory(); renderStats();
   setTimeout(()=>{ if(!active&&!pending) $("signal").style.display="none"; },15000);
