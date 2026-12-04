@@ -3,95 +3,138 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Спуфинг-радар v12 · магия</title>
+<title>Спуфинг-радар v13 · masterpiece</title>
 <style>
-:root{--bg:#0b0e14;--panel:#12161f;--line:#1e2430;--txt:#dbe2ef;--dim:#7a8699;
---green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#3b82f6;--violet:#a78bfa}
-*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
-body{background:var(--bg);color:var(--txt);padding:14px;font-size:14px}
-/* магия: затемнение при устаревших данных */
-body.stale .panel, body.stale .stat, body.stale #signal{opacity:.55;filter:grayscale(.4)}
-body.stale #book, body.stale .feed{opacity:.4}
-#netBadge{position:fixed;top:0;left:0;right:0;padding:5px;text-align:center;font-size:12px;
-background:var(--red);color:#fff;display:none;z-index:50}
-#netBadge.warn{background:var(--amber);color:#000}
-/* радарный огонёк */
-#status{padding:3px 10px 3px 22px;border-radius:12px;font-size:12px;background:#444;position:relative}
-#status::before{content:"";position:absolute;left:8px;top:50%;transform:translateY(-50%);
-width:8px;height:8px;border-radius:50%;background:#888}
-#status.live::before{background:var(--green);animation:radar 2s linear infinite}
-@keyframes radar{0%{box-shadow:0 0 0 0 rgba(34,197,94,.7)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
-#netQuality{font-size:11px;color:var(--dim)}
-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-h1{font-size:18px}
+:root{
+  --bg:#07090f; --panel:rgba(20,26,38,.72); --line:rgba(255,255,255,.07);
+  --txt:#e6ecf7; --dim:#7d8aa3; --green:#2ee88a; --red:#ff5c69;
+  --amber:#ffb547; --blue:#4f9dff; --violet:#b18cff; --mono:'SF Mono','JetBrains Mono',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,'Segoe UI',system-ui,sans-serif}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);padding:16px 14px 40px;font-size:14px;overflow-x:hidden}
+/* ===== аурора-фон ===== */
+body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(90px);z-index:-1;opacity:.5}
+body::before{width:60vw;height:60vw;left:-20vw;top:-25vw;
+  background:radial-gradient(circle,rgba(47,120,255,.20),transparent 70%);animation:aur1 26s ease-in-out infinite alternate}
+body::after{width:55vw;height:55vw;right:-18vw;bottom:-20vw;
+  background:radial-gradient(circle,rgba(177,140,255,.14),transparent 70%);animation:aur2 32s ease-in-out infinite alternate}
+@keyframes aur1{to{transform:translate(8vw,6vh) scale(1.15)}}
+@keyframes aur2{to{transform:translate(-7vw,-5vh) scale(1.1)}}
+/* ===== затемнение при устаревших данных ===== */
+body.stale .panel,body.stale .stat,body.stale #signal{opacity:.55;filter:grayscale(.45)}
+body.stale #book,body.stale .feed{opacity:.4}
+#netBadge{position:fixed;top:0;left:0;right:0;padding:6px;text-align:center;font-size:12px;
+  background:var(--red);color:#fff;display:none;z-index:50;letter-spacing:.3px}
+#netBadge.warn{background:var(--amber);color:#111}
+/* ===== шапка ===== */
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.logo{display:flex;align-items:center;gap:9px}
+.radar{width:30px;height:30px;border-radius:50%;position:relative;flex:none;
+  background:radial-gradient(circle,rgba(46,232,138,.25),transparent 70%);
+  border:1px solid rgba(46,232,138,.4)}
+.radar::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px dashed rgba(46,232,138,.35)}
+.radar::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(46,232,138,.55),transparent 90deg);
+  animation:sweep 3s linear infinite}
+@keyframes sweep{to{transform:rotate(360deg)}}
+h1{font-size:17px;letter-spacing:.2px;background:linear-gradient(90deg,#fff,#9fb4d8);
+  -webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700}
 select,button{background:var(--panel);color:var(--txt);border:1px solid var(--line);
-border-radius:8px;padding:6px 10px;cursor:pointer}
-#price{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;transition:color .4s}
-#price.tickup{color:var(--green)}#price.tickdn{color:var(--red)}
-#priceRef{color:var(--violet);font-size:14px;font-variant-numeric:tabular-nums}
-.stats{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
-.stat b{display:block;font-size:16px}
-#signal{display:none;background:linear-gradient(135deg,#1a2233,#12161f);
-border:2px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
-#signal.long{border-color:var(--green);animation:glowG 2s ease-in-out infinite}
-#signal.short{border-color:var(--red);animation:glowR 2s ease-in-out infinite}
-#signal.pending{border-color:var(--amber)}
-@keyframes glowG{0%,100%{box-shadow:0 0 6px rgba(34,197,94,.25)}50%{box-shadow:0 0 22px rgba(34,197,94,.55)}}
-@keyframes glowR{0%,100%{box-shadow:0 0 6px rgba(239,68,68,.25)}50%{box-shadow:0 0 22px rgba(239,68,68,.55)}}
-#sigDir{font-size:34px;font-weight:800;letter-spacing:1px}
+  border-radius:10px;padding:7px 11px;cursor:pointer;backdrop-filter:blur(8px);transition:.2s}
+button:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px)}
+#price{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;font-family:var(--mono);
+  transition:color .35s;text-shadow:0 0 18px rgba(255,255,255,.08)}
+#price.tickup{color:var(--green);text-shadow:0 0 22px rgba(46,232,138,.45)}
+#price.tickdn{color:var(--red);text-shadow:0 0 22px rgba(255,92,105,.45)}
+#priceRef{color:var(--violet);font-size:13px;font-family:var(--mono)}
+#status{padding:5px 12px 5px 24px;border-radius:20px;font-size:12px;background:rgba(255,255,255,.06);position:relative;font-weight:600}
+#status::before{content:"";position:absolute;left:10px;top:50%;transform:translateY(-50%);
+  width:8px;height:8px;border-radius:50%;background:#666}
+#status.live::before{background:var(--green);animation:radar 2s linear infinite}
+@keyframes radar{0%{box-shadow:0 0 0 0 rgba(46,232,138,.7)}70%{box-shadow:0 0 0 9px rgba(46,232,138,0)}100%{box-shadow:0 0 0 0 rgba(46,232,138,0)}}
+#netQuality{font-size:11px;color:var(--dim);font-family:var(--mono)}
+.hint{cursor:help;border-bottom:1px dotted rgba(125,138,163,.6)}
+/* ===== справка ===== */
+#help{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:16px;margin-bottom:14px;line-height:1.65;font-size:13px;backdrop-filter:blur(12px)}
+#help h3{font-size:14px;margin:10px 0 4px;color:var(--violet)}
+#help .k{color:var(--amber)}
+/* ===== карточка сигнала ===== */
+#signal{display:none;background:linear-gradient(140deg,rgba(24,32,50,.9),rgba(13,17,26,.9));
+  border:1.5px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;backdrop-filter:blur(14px);position:relative;overflow:hidden}
+#signal::before{content:"";position:absolute;inset:0;opacity:.5;pointer-events:none;
+  background:radial-gradient(600px 120px at 20% 0%,rgba(255,255,255,.06),transparent)}
+#signal.long{border-color:rgba(46,232,138,.6);animation:glowG 2.2s ease-in-out infinite}
+#signal.short{border-color:rgba(255,92,105,.6);animation:glowR 2.2s ease-in-out infinite}
+#signal.pending{border-color:rgba(255,181,71,.6)}
+@keyframes glowG{0%,100%{box-shadow:0 0 8px rgba(46,232,138,.2)}50%{box-shadow:0 0 30px rgba(46,232,138,.55)}}
+@keyframes glowR{0%,100%{box-shadow:0 0 8px rgba(255,92,105,.2)}50%{box-shadow:0 0 30px rgba(255,92,105,.55)}}
+#sigDir{font-size:36px;font-weight:900;letter-spacing:1px;display:flex;align-items:center;gap:10px}
 #signal.long #sigDir{color:var(--green)}
 #signal.short #sigDir{color:var(--red)}
 #signal.pending #sigDir{color:var(--amber)}
-#sigAction{font-size:15px;margin-top:2px;font-weight:600}
-#sigStage{font-size:12px;color:var(--dim);margin-top:4px}
-#sigSteps{margin-top:10px;font-size:13px;line-height:1.7}
+.dirArrow{display:inline-block;animation:arrowFloat 1.2s ease-in-out infinite}
+@keyframes arrowFloat{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
+#sigAction{font-size:15px;margin-top:3px;font-weight:700}
+#sigStage{font-size:12px;color:var(--dim);margin-top:5px}
+#sigSteps{margin-top:11px;font-size:13px;line-height:1.75}
 #sigSteps .done{color:var(--green)}#sigSteps .todo{color:var(--txt)}#sigSteps .no{color:var(--dim)}
-.sigrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
-.sigbox{background:#0d1118;border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:110px}
+.sigrow{display:flex;gap:12px;flex-wrap:wrap;margin-top:13px}
+.sigbox{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:9px 13px;min-width:112px}
 .sigbox span{display:block;font-size:11px;color:var(--dim)}
-.sigbox b{font-size:17px;font-variant-numeric:tabular-nums}
-#sigWhy{margin-top:10px;color:var(--dim);font-size:12px;line-height:1.5}
-#sigWarn{margin-top:6px;color:var(--amber);font-size:11px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sigbox b{font-size:18px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+#sigWhy{margin-top:11px;color:var(--dim);font-size:12px;line-height:1.55}
+#sigWhy .ms{color:var(--violet);font-family:var(--mono)}
+#sigWarn{margin-top:7px;color:var(--amber);font-size:11px}
+/* ===== статистика ===== */
+.stats{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 15px;backdrop-filter:blur(10px)}
+.stat span{font-size:11px;color:var(--dim);display:block}
+.stat b{font-size:17px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+/* ===== сетка ===== */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-.panel h2{font-size:13px;color:var(--dim);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
-.row{display:flex;justify-content:space-between;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px;backdrop-filter:blur(12px)}
+.panel h2{font-size:13px;color:var(--dim);margin-bottom:9px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+/* ===== стакан с полосами объёма ===== */
+.row{display:flex;justify-content:space-between;padding:2.5px 7px;border-radius:5px;
+  font-variant-numeric:tabular-nums;font-family:var(--mono);position:relative;overflow:hidden}
+.row .bar{position:absolute;right:0;top:1px;bottom:1px;border-radius:3px;opacity:.16;pointer-events:none;transition:width .25s}
 .row.ask{color:var(--red)}.row.bid{color:var(--green)}
-.row.wall{background:rgba(245,158,11,.18);border:1px solid var(--amber);animation:wallPulse 1.2s ease-in-out infinite}
-@keyframes wallPulse{0%,100%{background:rgba(245,158,11,.12)}50%{background:rgba(245,158,11,.3)}}
-.mid{display:flex;justify-content:center;color:var(--dim);padding:4px 0;
-border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:3px 0}
-.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--dim)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
-.feed{max-height:240px;overflow-y:auto}
-.ev{padding:4px 6px;border-radius:6px;margin-bottom:3px;font-size:12px;font-variant-numeric:tabular-nums}
-.ev .t{color:var(--dim)}
-.ev.spoof{background:rgba(239,68,68,.15)}
-.ev.eaten{background:rgba(34,197,94,.12)}
-.ev.sig{background:rgba(59,130,246,.2);font-weight:600}
-.ev.ok{background:rgba(34,197,94,.2);font-weight:600}
-.ev.bad{background:rgba(239,68,68,.2);font-weight:600}
-.ev.ref{background:rgba(167,139,250,.15)}
+.row.ask .bar{background:var(--red)}.row.bid .bar{background:var(--green)}
+.row.wall{animation:wallPulse 1.2s ease-in-out infinite}
+.row.wall .bar{opacity:.4}
+@keyframes wallPulse{0%,100%{background:rgba(255,181,71,.10);border:1px solid rgba(255,181,71,.35)}50%{background:rgba(255,181,71,.28);border:1px solid var(--amber)}}
+.mid{display:flex;justify-content:center;color:var(--dim);padding:5px 0;font-family:var(--mono);
+  border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:3px 0}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:9px;font-size:11px;color:var(--dim)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px;vertical-align:-1px}
+/* ===== лента ===== */
+.feed{max-height:250px;overflow-y:auto}
+.ev{padding:5px 8px;border-radius:8px;margin-bottom:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.ev .t{color:var(--dim);font-family:var(--mono);font-size:11px}
+.ev.spoof{background:rgba(255,92,105,.14);border-left:2px solid var(--red)}
+.ev.eaten{background:rgba(46,232,138,.10);border-left:2px solid var(--green)}
+.ev.sig{background:rgba(79,157,255,.18);font-weight:600;border-left:2px solid var(--blue)}
+.ev.ok{background:rgba(46,232,138,.18);font-weight:600}
+.ev.bad{background:rgba(255,92,105,.18);font-weight:600}
+.ev.ref{background:rgba(177,140,255,.13);border-left:2px solid var(--violet)}
+/* ===== история ===== */
 table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-th,td{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
-th{color:var(--dim);font-weight:500}
+th,td{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;font-size:11px}
 .win{color:var(--green)}.loss{color:var(--red)}.timeo{color:var(--dim)}
-#histWrap{max-height:200px;overflow-y:auto}
-#diag{font-size:11px;color:var(--dim);max-height:120px;overflow-y:auto;margin-top:6px}
+.rms{color:var(--violet);font-family:var(--mono)}
+#histWrap{max-height:210px;overflow-y:auto}
+#diag{font-size:11px;color:var(--dim);max-height:120px;overflow-y:auto;margin-top:6px;font-family:var(--mono)}
 #btnSound.on{border-color:var(--green);color:var(--green)}
-.hint{cursor:help;border-bottom:1px dotted var(--dim)}
-#help{display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;
-padding:14px;margin-bottom:12px;line-height:1.6;font-size:13px}
-#help h3{font-size:14px;margin:8px 0 4px}
-#help .k{color:var(--amber)}
-/* магия: конфетти и вспышка стопа */
+/* ===== магия ===== */
 #fx{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
 .spark{position:absolute;font-size:20px;animation:fall 1.4s ease-in forwards}
 @keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(60vh) rotate(220deg);opacity:0}}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;
-box-shadow:inset 0 0 120px 40px rgba(239,68,68,.8)}
+  box-shadow:inset 0 0 130px 45px rgba(255,92,105,.8)}
 #flash.go{animation:flashA .7s ease-out}
 @keyframes flashA{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
 </style>
@@ -103,21 +146,21 @@ box-shadow:inset 0 0 120px 40px rgba(239,68,68,.8)}
 <div id="flash"></div>
 
 <header>
-  <h1>📡 Спуфинг-радар v12</h1>
+  <div class="logo"><div class="radar"></div><h1>Спуфинг-радар v13</h1></div>
   <button id="btnHelp" class="hint" title="Справка: как читать панель и что делать по сигналам">? Помощь</button>
   <span id="status" class="hint" title="Состояние потока данных биржи">—</span>
-  <span id="netQuality" class="hint" title="Свежесть данных: ОК — поток идёт; слабо — данные запаздывают; НЕТ — показания устарели, панель затемнена">сеть: —</span>
-  <span id="price" class="hint" title="Цена Binance прямо сейчас; зелёная — тик вверх, красная — вниз">—</span>
-  <span id="priceRef" class="hint" title="Эталонная цена для сверки: Pyth или спот другой биржи. «Слабая» = сам Binance REST">Сверка: —</span>
-  <button id="btnSound" class="hint" title="Звук включается только после первого клика по этой кнопке">🔇 Звук: выкл</button>
+  <span id="netQuality" class="hint" title="Свежесть данных: ОК — поток идёт; слабо — запаздывает; НЕТ — показания устарели">сеть: —</span>
+  <span id="price" class="hint" title="Цена Binance прямо сейчас">—</span>
+  <span id="priceRef" class="hint" title="Эталонная цена: Pyth или спот другой биржи">Сверка: —</span>
+  <button id="btnSound" class="hint" title="Звук включается кликом по этой кнопке">🔇 Звук: выкл</button>
   <button id="btnDemo" class="hint" title="Учебный пример карточки сигнала">Демо-сигнал</button>
-  <label class="hint" title="Сколько минут держать позицию, если её не закрыли стоп или тейк раньше">Держать:
+  <label class="hint" title="Сколько минут держать позицию">Держать:
     <select id="holdSel"><option value="5">5 мин</option><option value="10" selected>10 мин</option><option value="15">15 мин</option></select>
   </label>
-  <label class="hint" title="Стена = ордер, объём которого в N раз больше среднего уровня стакана">Стена:
+  <label class="hint" title="Стена = ордер в N раз больше среднего уровня стакана">Стена:
     <select id="thSel"><option>5</option><option selected>7</option><option>10</option><option>15</option></select>×
   </label>
-  <button id="btnRecon" class="hint" title="Перезапустить подключение с самого начала">Переподключить</button>
+  <button id="btnRecon" class="hint" title="Перезапустить подключение">Переподключить</button>
 </header>
 
 <div id="help">
@@ -125,12 +168,14 @@ box-shadow:inset 0 0 120px 40px rgba(239,68,68,.8)}
   Следит за стаканом Binance (спот BTC-USDT) и ловит момент, когда крупный ордер-«стена» <span class="k">исчезает, не будучи исполненным</span> — признак спуфинга. Снявшийся барьер перестаёт сдерживать цену: стена продавцов → вероятен LONG, покупателей → вероятен SHORT.
   <h3>Цепочка подтверждения (3 ступени)</h3>
   1. Сильная стена исчезла вплотную к цене → 2. Binance сдвинулся на 0,1% за 30 c → 3. <span class="k">Независимая сверка</span> подтвердила движение. Только после всех трёх — карточка LONG/SHORT.
+  <h3>Хронометраж паттерна (новое в v13)</h3>
+  Панель фиксирует <span class="k">точное время снятия стены с точностью до миллисекунды</span> и измеряет время реакции рынка: сколько прошло от исчезновения стены до подтверждения движения. Каждая запись истории хранит это число — из массива таких замеров можно изучать сам паттерн: скорость реакции, задержки, зависит ли исход от быстроты подтверждения.
   <h3>Сеть и устаревшие данные</h3>
-  Индикатор «сеть» рядом со статусом: <span class="k">ОК</span> — данные живые; <span class="k">слабо</span> — поток запаздывает; <span class="k">НЕТ</span> — панель затемнена, показания устарели, доверять им нельзя. Без интернета направлений не существует — только история.
+  <span class="k">ОК</span> — данные живые; <span class="k">слабо</span> — запаздывают; <span class="k">НЕТ</span> — панель затемнена, показания устарели.
   <h3>Лента</h3>
   🟡 стена встала · 🟢 съедена сделками · 🟠 исчезла без исполнения (сигнал) · ⚪ шум · 🔍 проверка · 🔔 сигнал · ✖ отмена сверкой
   <h3>Безопасность</h3>
-  Плечо ≤5×, риск на сделку ≤1–2% депозита. Пока винрейт за 20–30 сигналов не выше 50% — только наблюдение или минимальный объём.
+  Плечо ≤5×, риск на сделку ≤1–2% депозита. Пока винрейт за 20–30 сигналов не набран — только наблюдение или минимальный объём.
 </div>
 
 <div id="signal">
@@ -150,12 +195,13 @@ box-shadow:inset 0 0 120px 40px rgba(239,68,68,.8)}
 
 <div class="stats">
   <div class="stat hint" title="Крупных ордеров в стакане прямо сейчас"><span>Стен в стакане</span><b id="stWalls">0</b></div>
-  <div class="stat hint" title="Сильных исчезновений стен — главный источник сигналов"><span>Сильных исчезновений</span><b id="stSpoof">0</b></div>
-  <div class="stat hint" title="Мелких перестановок ордеров отсечено фильтрами"><span>Шума отсечено</span><b id="stNoise">0</b></div>
-  <div class="stat hint" title="Сигналов отменено сверкой: Binance качнулся, а рынок — нет"><span>Отменено сверкой</span><b id="stRefRej">0</b></div>
+  <div class="stat hint" title="Сильных исчезновений стен — источник сигналов"><span>Сильных исчезновений</span><b id="stSpoof">0</b></div>
+  <div class="stat hint" title="Мелких перестановок отсечено фильтрами"><span>Шума отсечено</span><b id="stNoise">0</b></div>
+  <div class="stat hint" title="Сигналов отменено сверкой"><span>Отменено сверкой</span><b id="stRefRej">0</b></div>
   <div class="stat hint" title="Сколько сигналов доигралось до конца"><span>Закрытых сигналов</span><b id="stClosed">0</b></div>
-  <div class="stat hint" title="Тейк (профит) / стоп (убыток) / таймаут"><span>Тейк / стоп / таймаут</span><b id="stSplit">0 / 0 / 0</b></div>
-  <div class="stat hint" title="Главная метрика: выше 50% — модель живая; ниже 40% — сигналам верить нельзя"><span>Винрейт</span><b id="stWinrate">—</b></div>
+  <div class="stat hint" title="Тейк / стоп / таймаут"><span>Тейк / стоп / таймаут</span><b id="stSplit">0 / 0 / 0</b></div>
+  <div class="stat hint" title="Главная метрика: выше 50% — модель живая"><span>Винрейт</span><b id="stWinrate">—</b></div>
+  <div class="stat hint" title="Среднее время от снятия стены до подтверждения сигнала — ключевой параметр паттерна"><span>Средняя реакция</span><b id="stReact">—</b></div>
   <div class="stat hint" title="Какая биржа сейчас отдаёт данные"><span>Источник</span><b id="stSrc">—</b></div>
 </div>
 
@@ -170,17 +216,17 @@ box-shadow:inset 0 0 120px 40px rgba(239,68,68,.8)}
     </div>
   </div>
   <div>
-    <div class="panel" style="margin-bottom:12px">
+    <div class="panel" style="margin-bottom:14px">
       <h2><span>Лента событий</span> <button id="btnClear" style="font-size:11px">Очистить</button></h2>
       <div id="feed" class="feed">
         <div class="ev"><span class="t">расшифровка:</span> 🟡 стена встала · 🟢 съедена · 🟠 исчезла без исполнения · ⚪ шум · 🔍 проверка · 🔔 сигнал · ✖ отмена сверкой</div>
       </div>
     </div>
-    <div class="panel" style="margin-bottom:12px">
-      <h2><span>История сигналов</span></h2>
+    <div class="panel" style="margin-bottom:14px">
+      <h2><span>История сигналов · хронометраж</span></h2>
       <div id="histWrap">
-        <table><thead><tr><th>Время</th><th>Напр.</th><th>Вход</th><th>Выход</th><th>Итог</th></tr></thead>
-        <tbody id="hist"><tr><td colspan="5" style="color:var(--dim)">Пока пусто — закроется первый сигнал</td></tr></tbody></table>
+        <table><thead><tr><th>Снятие стены</th><th>Напр.</th><th>Вход</th><th>Выход</th><th>Реакция</th><th>Итог</th></tr></thead>
+        <tbody id="hist"><tr><td colspan="6" style="color:var(--dim)">Пока пусто — закроется первый сигнал</td></tr></tbody></table>
       </div>
     </div>
     <div class="panel">
@@ -202,7 +248,6 @@ const CONFIRM_MOVE = 0.0010, CONFIRM_SECONDS = 30000, COOLDOWN_MS = 90000;
 const TRADE_BIG = 5, WS_TTL = 20000, EATEN_WINDOW = 15000;
 const PYTH_FEED = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
 const REF_MIN_MOVE = 0.0003, REF_MAX_AGE_MS = 8000;
-/* магия: пороги сети */
 const NET_WARN_MS = 4000, NET_DEAD_MS = WS_TTL;
 
 let wallFactor = WALL_FACTOR_DEFAULT, holdMin = 10;
@@ -218,10 +263,12 @@ let refIdx = 0;
 const $ = id => document.getElementById(id);
 const fmt = p => p >= 1000 ? p.toFixed(2) : p.toFixed(4);
 const now = () => Date.now();
+const perf = () => performance.now();
 const hhmmss = d => { const p=n=>String(n).padStart(2,"0");
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,"0")}`; };
 const midPrice = () => book.asks.length && book.bids.length
   ? (+book.asks[0][0] + +book.bids[0][0]) / 2 : null;
+const reactFmt = ms => ms<1000 ? ms+" мс" : (ms/1000).toFixed(1)+" с";
 
 function log(msg, cls=""){
   const div=document.createElement("div"); div.className="ev "+cls;
@@ -256,7 +303,7 @@ function priceFlash(newP){
   const el=$("price");
   if(lastPrice!=null && newP!==lastPrice){
     el.classList.remove("tickup","tickdn");
-    void el.offsetWidth; /* перезапуск анимации */
+    void el.offsetWidth;
     el.classList.add(newP>lastPrice?"tickup":"tickdn");
     setTimeout(()=>el.classList.remove("tickup","tickdn"),450);
   }
@@ -491,7 +538,7 @@ setTimeout(()=>{ if(!lastMsg&&(!src||!src.ws)) startRestFallback(); },16000);
 setInterval(()=>{ if(lastMsg&&now()-lastMsg>WS_TTL){ diag("Тишина >20 c — переподключение (watchdog)."); stopRest(); tryConnect(0);} },5000);
 
 /* ============================================================
-   СТАКАН И СТЕНЫ · фильтры качества
+   СТАКАН И СТЕНЫ · фильтры качества + хронометраж
    ============================================================ */
 function onDepth(){
   const mid=midPrice(); if(mid==null) return;
@@ -535,9 +582,11 @@ function onDepth(){
       log(`🟢 СЪЕДЕНА · ${w.side==="ask"?"ask":"bid"} @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · снято сделками ${(eaten*100).toFixed(0)}%`,"eaten");
     } else if(life<SPOOF_LIFE_MAX && life>=MIN_WALL_LIFE && closeEnough){
       spoofCount++; $("stSpoof").textContent=spoofCount;
-      log(`🟠 ИСЧЕЗЛА · СПОУФИНГ? @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · съедено ${(eaten*100).toFixed(0)}% · толкала ${dirPush}`,"spoof");
+      /* хронометраж: точное время снятия стены */
+      const gonePerf=perf(), goneTs=now();
+      log(`🟠 ИСЧЕЗЛА · СПОУФИНГ? @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · съедено ${(eaten*100).toFixed(0)}% · снятие в <span style="color:var(--violet)">${hhmmss(new Date(goneTs))}</span> · толкала ${dirPush}`,"spoof");
       sSpoof();
-      makePending(w,dirPush);
+      makePending(w,dirPush,gonePerf,goneTs);
     } else {
       noiseCount++; $("stNoise").textContent=noiseCount;
       log(`⚪ Шум @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c${closeEnough?"":" · далеко от цены"}`);
@@ -547,11 +596,17 @@ function onDepth(){
 }
 function renderBook(){
   const rows=[];
-  book.asks.slice(0,20).reverse().forEach(([p,v])=>
-    rows.push(`<div class="row ask${isWall("ask",p)?" wall":""}"><span>${fmt(p)}</span><span>${v.toFixed(2)}</span></div>`));
+  const show=[...book.asks.slice(0,20)].reverse().concat(book.bids.slice(0,20));
+  const maxVol=Math.max(...show.map(x=>x[1]),1e-9);
+  book.asks.slice(0,20).reverse().forEach(([p,v])=>{
+    const wPct=(v/maxVol*100).toFixed(1);
+    rows.push(`<div class="row ask${isWall("ask",p)?" wall":""}"><span class="bar" style="width:${wPct}%"></span><span>${fmt(p)}</span><span>${v.toFixed(2)}</span></div>`);
+  });
   rows.push(`<div class="mid"><span>${fmt(midPrice())} ⇔</span></div>`);
-  book.bids.slice(0,20).forEach(([p,v])=>
-    rows.push(`<div class="row bid${isWall("bid",p)?" wall":""}"><span>${fmt(p)}</span><span>${v.toFixed(2)}</span></div>`));
+  book.bids.slice(0,20).forEach(([p,v])=>{
+    const wPct=(v/maxVol*100).toFixed(1);
+    rows.push(`<div class="row bid${isWall("bid",p)?" wall":""}"><span class="bar" style="width:${wPct}%"></span><span>${fmt(p)}</span><span>${v.toFixed(2)}</span></div>`);
+  });
   $("book").innerHTML=rows.join("");
   const wa=[...walls.values()].filter(w=>w.side==="ask").reduce((a,w)=>a+w.vol,0);
   const wb=[...walls.values()].filter(w=>w.side==="bid").reduce((a,w)=>a+w.vol,0);
@@ -561,7 +616,7 @@ function renderBook(){
 const isWall=(side,p)=>walls.has(side+"|"+p.toFixed(2));
 
 /* ============================================================
-   СИГНАЛЫ: СТЕНА → BINANCE → СВЕРКА
+   СИГНАЛЫ: СТЕНА → BINANCE → СВЕРКА + ХРОНОМЕТРАЖ
    ============================================================ */
 function stepsHTML(stage, dir, up){
   if(stage==="pending") return `
@@ -577,19 +632,21 @@ function stepsHTML(stage, dir, up){
     <div class="todo">5. 👉 Сразу выставить стоп и тейк ценами из карточки ниже</div>
     <div class="no">6. Если время выйдет — закрыть позицию по рынку</div>`;
 }
-function makePending(w,dirPush){
+function makePending(w,dirPush,gonePerf,goneTs){
   if(active||pending) return;
   if(history.length&&now()-history[0].closedAt<COOLDOWN_MS) return;
   const dir=w.side==="ask"?"LONG":"SHORT";
-  pending={dir,detPrice:midPrice(),wall:w,expires:now()+CONFIRM_SECONDS,ref0:null};
+  pending={dir,detPrice:midPrice(),wall:w,expires:now()+CONFIRM_SECONDS,ref0:null,
+    gonePerf,goneTs};
   $("signal").style.display="block";
-  log(`🔍 ПРОВЕРКА: ${dir}? сильная стена @ ${fmt(w.price)} исчезла — жду движение за ${CONFIRM_SECONDS/1000} c`,"sig");
+  log(`🔍 ПРОВЕРКА: ${dir}? сильная стена @ ${fmt(w.price)} исчезла в ${hhmmss(new Date(goneTs))} — жду движение за ${CONFIRM_SECONDS/1000} c`,"sig");
   beep(660,0.1); vibrate(25);
   fetchRef().then(r=>{ if(pending&&!pending.ref0&&r.ok) pending.ref0=r; });
 }
 $("btnDemo").onclick=()=>{
   const mid=midPrice()||49500;
-  makePending({side:"ask",price:mid*1.001,vol:12,born:now()-10000,seen:9},"вниз");
+  makePending({side:"ask",price:mid*1.001,vol:12,born:now()-10000,seen:9},"вниз",
+    perf()-10000, now()-10000);
   log("🧪 ДЕМО: пример карточки сигнала","sig");
 };
 function tick(){
@@ -615,7 +672,8 @@ function tick(){
             const refMove=(rNow.price-pending.ref0.price)/pending.ref0.price;
             const agree=up ? refMove>=REF_MIN_MOVE : refMove<=-REF_MIN_MOVE;
             if(agree){
-              log(`✓ Сверка (${rNow.src}) подтвердила: рынок ${up?"вверх":"вниз"} ${(refMove*100).toFixed(3)}%`,"ref");
+              const rt=performance.now()-pending.gonePerf;
+              log(`✓ Сверка (${rNow.src}) подтвердила: рынок ${up?"вверх":"вниз"} ${(refMove*100).toFixed(3)}% · реакция рынка <span style="color:var(--violet)">${reactFmt(rt)}</span>`,"ref");
               activate(mid);
             } else {
               refRej++; $("stRefRej").textContent=refRej;
@@ -641,16 +699,21 @@ function tick(){
 }
 function activate(entry){
   const up=pending.dir==="LONG", w=pending.wall;
+  const confirmedPerf=perf();
+  const reactMs=Math.round(confirmedPerf-pending.gonePerf);
   active={dir:pending.dir,entry,sl:entry*(up?0.997:1.003),tp:entry*(up?1.006:0.994),
-    until:now()+holdMin*60000,wall:w};
+    until:now()+holdMin*60000,wall:w,
+    gonePerf:pending.gonePerf,goneTs:pending.goneTs,reactMs};
   pending=null; sConfirm(); vibrate([30,60,30]);
-  log(`🔔 СИГНАЛ ПОДТВЕРЖДЁН: ${active.dir} · вход ${fmt(entry)} · SL ${fmt(active.sl)} · TP ${fmt(active.tp)} · до ${hhmmss(new Date(active.until))}`,"sig");
+  diag(`Хронометраж: снятие стены ${hhmmss(new Date(active.goneTs))} → подтверждение ${reactFmt(reactMs)}`);
+  log(`🔔 СИГНАЛ ПОДТВЕРЖДЁН: ${active.dir} · вход ${fmt(entry)} · SL ${fmt(active.sl)} · TP ${fmt(active.tp)} · реакция рынка <span style="color:var(--violet)">${reactFmt(reactMs)}</span> · до ${hhmmss(new Date(active.until))}`,"sig");
 }
 function close(exit,result){
   const long=active.dir==="LONG";
   const pnlPct=(long?1:-1)*(exit-active.entry)/active.entry*100;
   history.unshift({t:new Date(active.entry),dir:active.dir,entry:active.entry,
-    exit,result,pnlPct,closedAt:now()});
+    exit,result,pnlPct,closedAt:now(),
+    goneTime:hhmmss(new Date(active.goneTs)),reactMs:active.reactMs});
   const cls=result.startsWith("TP")?"ok":result.startsWith("SL")?"bad":"";
   const human = result.startsWith("TP") ? "тейк достигнут — профит"
     : result.startsWith("SL") ? "стоп сработал — убыток по плану" : "время вышло — закрыть вручную";
@@ -668,18 +731,19 @@ function renderSignal(){
   if(pending){
     const up=pending.dir==="LONG";
     el.className="pending";
-    $("sigDir").textContent=`⏳ ПРОВЕРКА · ${pending.dir}?`;
+    $("sigDir").innerHTML=`<span class="dirArrow">⏳</span> ПРОВЕРКА · ${pending.dir}?`;
     $("sigAction").textContent="Кнопки на бирже пока НЕ нажимать — жду Binance и сверку";
     $("sigStage").textContent="Ступень 2/3: движение Binance ≥0,1% · Ступень 3/3: подтверждение сверки ≥0,03%.";
     $("sigSteps").innerHTML=stepsHTML("pending",pending.dir,up);
     $("sigBoxes").style.display="none";
-    $("sigWhy").textContent=`Источник: устойчивая стена ${pending.wall.side==="ask"?"продавцов":"покупателей"} @ ${fmt(pending.wall.price)} (${pending.wall.vol.toFixed(2)} BTC) исчезла вплотную к цене без исполнения.`;
+    $("sigWhy").innerHTML=`Источник: устойчивая стена ${pending.wall.side==="ask"?"продавцов":"покупателей"} @ ${fmt(pending.wall.price)} (${pending.wall.vol.toFixed(2)} BTC) исчезла вплотную к цене без исполнения. Снятие в <span class="ms">${hhmmss(new Date(pending.goneTs))}</span> — таймер реакции идёт.`;
   } else {
     const up=active.dir==="LONG";
     el.className=up?"long":"short";
-    $("sigDir").textContent=up?"▲ LONG":"▼ SHORT";
+    $("sigDir").innerHTML=`<span class="dirArrow">▲</span> LONG` .replace("▲ LONG", up?"▲ LONG":"") || "";
+    $("sigDir").innerHTML=up?'<span class="dirArrow">▲</span> LONG':'<span class="dirArrow">▼</span> SHORT';
     $("sigAction").textContent=up?"→ Нажать ЗЕЛЁНУЮ кнопку «Лонг / Buy»":"→ Нажать КРАСНУЮ кнопку «Шорт / Sell»";
-    $("sigStage").textContent="Все три ступени пройдены. Действуйте по шагам ниже.";
+    $("sigStage").textContent=`Все три ступени пройдены за ${reactFmt(active.reactMs)}. Действуйте по шагам ниже.`;
     $("sigSteps").innerHTML=stepsHTML("active",active.dir,up);
     $("sigBoxes").style.display="flex";
     $("sigEntry").textContent=fmt(active.entry);
@@ -689,7 +753,7 @@ function renderSignal(){
     $("sigTimer").textContent = left>0
       ? `${String(Math.floor(left/60000)).padStart(2,"0")}:${String(Math.floor(left%60000/1000)).padStart(2,"0")}`
       : "время вышло — закрывайте";
-    $("sigWhy").textContent=`Стена @ ${fmt(active.wall.price)} (${active.wall.vol.toFixed(2)} BTC) исчезла без исполнения; движение подтверждено двумя независимыми источниками.`;
+    $("sigWhy").innerHTML=`Стена @ ${fmt(active.wall.price)} (${active.wall.vol.toFixed(2)} BTC) исчезла в <span class="ms">${hhmmss(new Date(active.goneTs))}</span> без исполнения; рынок подтвердил движение за <span class="ms">${reactFmt(active.reactMs)}</span>. Два независимых источника согласны.`;
   }
 }
 function renderHistory(){
@@ -697,7 +761,8 @@ function renderHistory(){
   if(!history.length) return;
   tb.innerHTML=history.slice(0,30).map(h=>{
     const cls=h.result.startsWith("TP")?"win":h.result.startsWith("SL")?"loss":"timeo";
-    return `<tr><td>${hhmmss(h.t)}</td><td>${h.dir}</td><td>${fmt(h.entry)}</td><td>${fmt(h.exit)}</td>
+    return `<tr><td class="rms">${h.goneTime}</td><td>${h.dir}</td><td>${fmt(h.entry)}</td><td>${fmt(h.exit)}</td>
+      <td class="rms">${h.reactMs!=null?reactFmt(h.reactMs):"—"}</td>
       <td class="${cls}">${h.result} (${h.pnlPct>=0?"+":""}${h.pnlPct.toFixed(2)}%)</td></tr>`;
   }).join("");
 }
@@ -706,6 +771,10 @@ function renderStats(){
   $("stSplit").textContent=`${cnt.tp} / ${cnt.sl} / ${cnt.timeo}`;
   const wr=cnt.tp+cnt.sl?Math.round(cnt.tp/(cnt.tp+cnt.sl)*100):null;
   $("stWinrate").textContent=wr==null?"—":wr+"%";
+  const times=history.map(h=>h.reactMs).filter(x=>x!=null);
+  $("stReact").textContent=times.length
+    ? reactFmt(Math.round(times.reduce((a,b)=>a+b,0)/times.length))
+    : "—";
 }
 
 /* ====== ПРОЧЕЕ ====== */
