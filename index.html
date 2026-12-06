@@ -161,6 +161,7 @@ th{color:var(--dim);font-weight:500;font-size:11px}
     <select id="thSel"><option>5</option><option selected>7</option><option>10</option><option>15</option></select>×
   </label>
   <button id="btnRecon" class="hint" title="Перезапустить подключение">Переподключить</button>
+  <button id="btnExport" class="hint" title="Скачать журнал: настройки, статистика, история с хронометражем, лента, диагностика">📥 Журнал</button>
 </header>
 
 <div id="help">
@@ -170,6 +171,8 @@ th{color:var(--dim);font-weight:500;font-size:11px}
   1. Сильная стена исчезла вплотную к цене → 2. Binance сдвинулся на 0,1% за 30 c → 3. <span class="k">Независимая сверка</span> подтвердила движение. Только после всех трёх — карточка LONG/SHORT.
   <h3>Хронометраж паттерна (новое в v13)</h3>
   Панель фиксирует <span class="k">точное время снятия стены с точностью до миллисекунды</span> и измеряет время реакции рынка: сколько прошло от исчезновения стены до подтверждения движения. Каждая запись истории хранит это число — из массива таких замеров можно изучать сам паттерн: скорость реакции, задержки, зависит ли исход от быстроты подтверждения.
+  <h3>Журнал (новое в v13)</h3>
+  Кнопка «📥 Журнал» выгружает одним файлом всё, что знает панель: настройки, статистику, снимок стакана, историю сигналов с хронометражем, полную ленту событий и диагностику. Файл скачается, а копия текста ляжет в буфер обмена — удобно переслать в комментарии к посту.
   <h3>Сеть и устаревшие данные</h3>
   <span class="k">ОК</span> — данные живые; <span class="k">слабо</span> — запаздывают; <span class="k">НЕТ</span> — панель затемнена, показания устарели.
   <h3>Лента</h3>
@@ -259,6 +262,8 @@ let pending = null, active = null, history = [];
 let cnt = {tp:0, sl:0, timeo:0};
 let ref = {src:"—", price:null, ts:0, ok:false, lastTry:0, cache:0, weak:false};
 let refIdx = 0;
+let journal=[], diagLog=[], sessionStart=Date.now();
+const JOURNAL_MAX=2000;
 
 const $ = id => document.getElementById(id);
 const fmt = p => p >= 1000 ? p.toFixed(2) : p.toFixed(4);
@@ -270,13 +275,21 @@ const midPrice = () => book.asks.length && book.bids.length
   ? (+book.asks[0][0] + +book.bids[0][0]) / 2 : null;
 const reactFmt = ms => ms<1000 ? ms+" мс" : (ms/1000).toFixed(1)+" с";
 
+/* журнал: пишет и в ленту, и в машинный журнал для выгрузки */
 function log(msg, cls=""){
+  const t=new Date();
+  journal.push({t,cls,msg:msg.replace(/<[^>]*>/g,"")});
+  if(journal.length>JOURNAL_MAX) journal.shift();
   const div=document.createElement("div"); div.className="ev "+cls;
-  div.innerHTML=`<span class="t">${hhmmss(new Date())}</span> ${msg}`;
+  div.innerHTML=`<span class="t">${hhmmss(t)}</span> ${msg}`;
   $("feed").prepend(div);
   while($("feed").children.length>120) $("feed").lastChild.remove();
 }
-function diag(msg){ $("diag").innerHTML=`${hhmmss(new Date())} — ${msg}<br>`+$("diag").innerHTML; }
+function diag(msg){
+  diagLog.push({t:new Date(),msg});
+  if(diagLog.length>500) diagLog.shift();
+  $("diag").innerHTML=`${hhmmss(new Date())} — ${msg}<br>`+$("diag").innerHTML;
+}
 function setStatus(t,live){ $("status").textContent=t; $("status").className=live?"live":""; }
 $("btnHelp").onclick=()=>{
   const h=$("help");
@@ -740,7 +753,6 @@ function renderSignal(){
   } else {
     const up=active.dir==="LONG";
     el.className=up?"long":"short";
-    $("sigDir").innerHTML=`<span class="dirArrow">▲</span> LONG` .replace("▲ LONG", up?"▲ LONG":"") || "";
     $("sigDir").innerHTML=up?'<span class="dirArrow">▲</span> LONG':'<span class="dirArrow">▼</span> SHORT';
     $("sigAction").textContent=up?"→ Нажать ЗЕЛЁНУЮ кнопку «Лонг / Buy»":"→ Нажать КРАСНУЮ кнопку «Шорт / Sell»";
     $("sigStage").textContent=`Все три ступени пройдены за ${reactFmt(active.reactMs)}. Действуйте по шагам ниже.`;
@@ -776,6 +788,80 @@ function renderStats(){
     ? reactFmt(Math.round(times.reduce((a,b)=>a+b,0)/times.length))
     : "—";
 }
+
+/* ============================================================
+   ВЫГРУЗКА ЖУРНАЛА: всё, что знает панель, — в один файл
+   ============================================================ */
+function exportReport(){
+  const d=new Date();
+  const p2=n=>String(n).padStart(2,"0");
+  const stamp=`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+  const L=[];
+  const push=s=>L.push(s);
+  push("СПОУФИНГ-РАДАР v13 — ЖУРНАЛ РАБОТЫ");
+  push("=".repeat(60));
+  push(`Выгружен: ${hhmmss(d)} (${d.toLocaleDateString("ru-RU")})`);
+  push(`Сессия началась: ${hhmmss(new Date(sessionStart))}`);
+  push(`Продолжительность сессии: ${Math.round((Date.now()-sessionStart)/60000)} мин`);
+  push("");
+  push("== НАСТРОЙКИ ==");
+  push(`Порог стен: >${wallFactor}× среднего уровня стакана`);
+  push(`Время на позицию: ${holdMin} мин`);
+  push(`Источник данных: ${$("stSrc").textContent||"—"}`);
+  push(`Источник сверки: ${ref.src}${ref.weak?" (слабая, не независима от Binance)":""}`);
+  push("");
+  push("== СТАТИСТИКА ==");
+  push(`Стен в стакане сейчас: ${walls.size}`);
+  push(`Сильных исчезновений: ${spoofCount}`);
+  push(`Шума отсечено: ${noiseCount}`);
+  push(`Отменено сверкой: ${refRej}`);
+  push(`Закрытых сигналов: ${history.length} (тейк / стоп / таймаут: ${cnt.tp} / ${cnt.sl} / ${cnt.timeo})`);
+  const wr=cnt.tp+cnt.sl?Math.round(cnt.tp/(cnt.tp+cnt.sl)*100):null;
+  push(`Винрейт: ${wr==null?"нет закрытых сделок":wr+"%"}${wr!=null&&cnt.tp+cnt.sl<20?" (мало данных, ждём 20+)":""}`);
+  const times=history.map(h=>h.reactMs).filter(x=>x!=null);
+  push(`Средняя реакция рынка: ${times.length?reactFmt(Math.round(times.reduce((a,b)=>a+b,0)/times.length)):"—"}`);
+  push("");
+  push("== СТЕНЫ В СТАКАНЕ (на момент выгрузки) ==");
+  if(!walls.size) push("нет активных стен");
+  [...walls.values()].sort((a,b)=>b.vol-a.vol).forEach(w=>{
+    push(`${w.side.toUpperCase()} @ ${fmt(w.price)} · объём ${w.vol.toFixed(2)} BTC · живёт ${((Date.now()-w.born)/1000).toFixed(1)} с · видна ${w.seen}×`);
+  });
+  push("");
+  push("== ИСТОРИЯ СИГНАЛОВ (с хронометражем) ==");
+  if(!history.length) push("нет закрытых сигналов");
+  [...history].reverse().forEach((h,i)=>{
+    push(`#${i+1} · закрыт ${hhmmss(h.t)} · ${h.dir} · снятие стены ${h.goneTime||"—"} · вход ${fmt(h.entry)} → выход ${fmt(h.exit)} · реакция ${h.reactMs!=null?reactFmt(h.reactMs):"—"} · ${h.result} (${h.pnlPct>=0?"+":""}${h.pnlPct.toFixed(2)}%)`);
+  });
+  push("");
+  push(`== ЛЕНТА СОБЫТИЙ (всего ${journal.length}) ==`);
+  [...journal].reverse().forEach(e=>{
+    push(`${hhmmss(e.t)}${e.cls?" ["+e.cls.toUpperCase()+"]":""} ${e.msg}`);
+  });
+  push("");
+  push(`== ДИАГНОСТИКА (всего ${diagLog.length}) ==`);
+  [...diagLog].reverse().forEach(e=>push(`${hhmmss(e.t)} — ${e.msg}`));
+  push("");
+  push("== ОКРУЖЕНИЕ ==");
+  push(`Платформа: ${navigator.userAgent}`);
+  push(`Экран: ${screen.width}×${screen.height} · Язык: ${navigator.language}`);
+  push(`Онлайн: ${navigator.onLine?"да":"нет"}`);
+  const text=L.join("\n");
+  /* файл */
+  const blob=new Blob(["\ufeff"+text],{type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`radar-journal-${stamp}.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  /* копия в буфер — на телефоне удобнее пересылать */
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(
+      ()=>diag("📥 Журнал выгружен: файл скачан + копия в буфере обмена"),
+      ()=>diag("📥 Журнал выгружен: файл скачан (буфер недоступен)")
+    );
+  } else diag("📥 Журнал выгружен: файл скачан");
+}
+$("btnExport").onclick=exportReport;
 
 /* ====== ПРОЧЕЕ ====== */
 $("thSel").onchange=e=>{ wallFactor=+e.target.value; log(`Порог стен: >${wallFactor}× среднего`); };
