@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Спуфинг-радар v13.1 · masterpiece</title>
+<title>Спуфинг-радар v13.2 · masterpiece</title>
 <style>
 :root{
   --bg:#07090f; --panel:rgba(20,26,38,.72); --line:rgba(255,255,255,.07);
@@ -147,7 +147,7 @@ th{color:var(--dim);font-weight:500;font-size:11px}
 <div id="flash"></div>
 
 <header>
-  <div class="logo"><div class="radar"></div><h1>Спуфинг-радар v13.1</h1></div>
+  <div class="logo"><div class="radar"></div><h1>Спуфинг-радар v13.2</h1></div>
   <button id="btnHelp" class="hint" title="Справка: как читать панель и что делать по сигналам">? Помощь</button>
   <span id="status" class="hint" title="Состояние потока данных биржи">—</span>
   <span id="netQuality" class="hint" title="Свежесть данных: ОК — поток идёт; слабо — запаздывает; НЕТ — показания устарели">сеть: —</span>
@@ -161,6 +161,9 @@ th{color:var(--dim);font-weight:500;font-size:11px}
   <label class="hint" title="Стена = ордер в N раз больше среднего уровня стакана">Стена:
     <select id="thSel"><option>5</option><option selected>7</option><option>10</option><option>15</option></select>×
   </label>
+  <label class="hint" title="Уровень с исполнением от этого порога считается «частично съеденным» и не даёт сигнал. Калибруется по журналам сообщества">Частичность:
+    <select id="pMinSel"><option value="0.01">1%</option><option value="0.02">2%</option><option value="0.05" selected>5%</option><option value="0.10">10%</option></select>
+  </label>
   <button id="btnRecon" class="hint" title="Перезапустить подключение">Переподключить</button>
   <button id="btnExport" class="hint" title="Скачать журнал: настройки, статистика, история с хронометражем, лента, диагностика">📥 Журнал</button>
 </header>
@@ -170,12 +173,14 @@ th{color:var(--dim);font-weight:500;font-size:11px}
   Следит за стаканом Binance (спот BTC-USDT) и ловит момент, когда крупный ордер-«стена» <span class="k">исчезает, не будучи исполненным</span> — признак спуфинга. Снявшийся барьер перестаёт сдерживать цену: стена продавцов → вероятен LONG, покупателей → вероятен SHORT.
   <h3>Цепочка подтверждения (3 ступени)</h3>
   1. Сильная стена исчезла вплотную к цене → 2. Binance сдвинулся на 0,1% за 30 c → 3. <span class="k">Независимая сверка</span> подтвердила движение. Только после всех трёх — карточка LONG/SHORT.
-  <h3>Различение снятия и исполнения (v13.1)</h3>
-  При исчезновении уровня панель сверяет его объём с лентой сделок (aggTrade за 15 секунд, против стены, в пределах 0,1% цены). Три исхода: <span class="k">съедена</span> — исполнено ≥35%; <span class="k">частично съедена</span> — исполнено 5–35%, случай смешанный, сигнал не генерируется; <span class="k">чистое снятие</span> — исполнено <5% — вот это кандидат в спуфинг. Для каждого снятия пишется «чистота»: доля объёма, снятого без исполнения. По накопленной статистике можно сравнить исходы сделок по чистым и частичным снятиям.
+  <h3>Различение снятия и исполнения</h3>
+  При исчезновении уровня панель сверяет его объём с лентой сделок (aggTrade за 15 секунд, против стены, в пределах 0,1% цены). Три исхода: <span class="k">съедена</span> — исполнено ≥35%; <span class="k">частично съедена</span> — исполнено от порога частичности до 35% — сигнал не генерируется; <span class="k">чистое снятие</span> — исполнено ниже порога — кандидат в спуфинг.
+  <h3>Порог частичности (новое в v13.2)</h3>
+  Граница «частично/чисто» настраивается в шапке: 1%, 2%, 5% или 10% исполненного объёма. Важно: по публичному потоку доля исполнения чужих заявок неизвестна точно — панель оценивает её по ленте сделок, поэтому реальная чистота снятий немного завышена. Порог — калибруемый параметр: по журналам участников (доля исполнения при отменах на реальных счетах) его можно смещать вниз, если реальные заявки исполняются на единицы процентов.
   <h3>Хронометраж паттерна</h3>
   Панель фиксирует <span class="k">точное время снятия стены до миллисекунды</span> и время реакции рынка — от исчезновения до подтверждения движения. Каждая запись истории хранит это число.
   <h3>Журнал</h3>
-  Кнопка «📥 Журнал» выгружает одним файлом всё, что знает панель: настройки, статистику, снимок стакана, историю сигналов с хронометражем и чистотой снятия, полную ленту и диагностику. Копия текста ложится в буфер обмена.
+  Кнопка «📥 Журнал» выгружает одним файлом всё, что знает панель: настройки (включая текущий порог частичности), статистику, снимок стакана, историю сигналов с хронометражем и чистотой снятия, полную ленту и диагностику. Копия текста ложится в буфер обмена.
   <h3>Сеть и устаревшие данные</h3>
   <span class="k">ОК</span> — данные живые; <span class="k">слабо</span> — запаздывают; <span class="k">НЕТ</span> — панель затемнена, показания устарели.
   <h3>Лента</h3>
@@ -202,7 +207,7 @@ th{color:var(--dim);font-weight:500;font-size:11px}
 <div class="stats">
   <div class="stat hint" title="Крупных ордеров в стакане прямо сейчас"><span>Стен в стакане</span><b id="stWalls">0</b></div>
   <div class="stat hint" title="Чистых снятий без исполнения — источник сигналов"><span>Чистых снятий</span><b id="stSpoof">0</b></div>
-  <div class="stat hint" title="Уровней с частичным исполнением (5–35%) — смешанный случай, сигнала нет"><span>Частично съедено</span><b id="stPartial">0</b></div>
+  <div class="stat hint" title="Уровней с частичным исполнением — смешанный случай, сигнала нет"><span>Частично съедено</span><b id="stPartial">0</b></div>
   <div class="stat hint" title="Мелких перестановок отсечено фильтрами"><span>Шума отсечено</span><b id="stNoise">0</b></div>
   <div class="stat hint" title="Сигналов отменено сверкой"><span>Отменено сверкой</span><b id="stRefRej">0</b></div>
   <div class="stat hint" title="Сколько сигналов доигралось до конца"><span>Закрытых сигналов</span><b id="stClosed">0</b></div>
@@ -251,7 +256,7 @@ th{color:var(--dim);font-weight:500;font-size:11px}
    ============================================================ */
 const WALL_FACTOR_DEFAULT = 7, MIN_WALL_BTC = 5;
 const MIN_WALL_LIFE = 3000, MIN_WALL_SEEN = 3, PROXIMITY = 0.002;
-const SPOOF_EATEN_MAX = 0.35, PARTIAL_MIN = 0.05, SPOOF_LIFE_MAX = 120000;
+const SPOOF_EATEN_MAX = 0.35, SPOOF_LIFE_MAX = 120000;
 const CONFIRM_MOVE = 0.0010, CONFIRM_SECONDS = 30000, COOLDOWN_MS = 90000;
 const TRADE_BIG = 5, WS_TTL = 20000, EATEN_WINDOW = 15000;
 const PYTH_FEED = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
@@ -259,6 +264,8 @@ const REF_MIN_MOVE = 0.0003, REF_MAX_AGE_MS = 8000;
 const NET_WARN_MS = 4000, NET_DEAD_MS = WS_TTL;
 
 let wallFactor = WALL_FACTOR_DEFAULT, holdMin = 10;
+/* v13.2: порог частичности настраиваемый — калибруется по журналам участников */
+let partialMin = 0.05;
 let book = {bids:[], asks:[]};
 let walls = new Map();
 let recentTrades = [];
@@ -599,10 +606,11 @@ function onDepth(){
 
     if(consumed||eaten>=SPOOF_EATEN_MAX){
       log(`🟢 СЪЕДЕНА · ${w.side==="ask"?"ask":"bid"} @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · исполнено ${(eaten*100).toFixed(0)}%`,"eaten");
-    } else if(eaten>=PARTIAL_MIN){
-      /* v13.1: частичное исполнение — смешанный случай, отдельная категория */
+    } else if(eaten>=partialMin){
+      /* частичное исполнение — смешанный случай, сигнал не генерируется.
+         Порог partialMin калибруется по журналам участников */
       partialCount++; $("stPartial").textContent=partialCount;
-      log(`🔵 ЧАСТИЧНО СЪЕДЕНА · ${w.side==="ask"?"ask":"bid"} @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · исполнено ${(eaten*100).toFixed(0)}% · снято ${purity}% — сигнал не генерируется`,"partial");
+      log(`🔵 ЧАСТИЧНО СЪЕДЕНА · ${w.side==="ask"?"ask":"bid"} @ ${fmt(w.price)} · жила ${(life/1000).toFixed(1)} c · исполнено ${(eaten*100).toFixed(0)}% (порог ${(partialMin*100).toFixed(0)}%) · снято ${purity}% — сигнал не генерируется`,"partial");
     } else if(life<SPOOF_LIFE_MAX && life>=MIN_WALL_LIFE && closeEnough){
       spoofCount++; $("stSpoof").textContent=spoofCount;
       /* хронометраж: точное время снятия стены */
@@ -775,7 +783,7 @@ function renderSignal(){
     $("sigTimer").textContent = left>0
       ? `${String(Math.floor(left/60000)).padStart(2,"0")}:${String(Math.floor(left%60000/1000)).padStart(2,"0")}`
       : "время вышло — закрывайте";
-    $("sigWhy").innerHTML=`Стена @ ${fmt(active.wall.price)} (${active.wall.vol.toFixed(2)} BTC) снята в <span class="ms">${hhmmss(new Date(active.goneTs))}</span> с чистотой ${active.purity}% (исполнено до исчезновения почти ничего); рынок подтвердил движение за <span class="ms">${reactFmt(active.reactMs)}</span>. Два независимых источника согласны.`;
+    $("sigWhy").innerHTML=`Стена @ ${fmt(active.wall.price)} (${active.wall.vol.toFixed(2)} BTC) снята в <span class="ms">${hhmmss(new Date(active.goneTs))}</span> с чистотой ${active.purity}% (исполнено до исчезновения ниже порога ${(partialMin*100).toFixed(0)}%); рынок подтвердил движение за <span class="ms">${reactFmt(active.reactMs)}</span>. Два независимых источника согласны.`;
   }
 }
 function renderHistory(){
@@ -812,7 +820,7 @@ function exportReport(){
   const stamp=`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
   const L=[];
   const push=s=>L.push(s);
-  push("СПОУФИНГ-РАДАР v13.1 — ЖУРНАЛ РАБОТЫ");
+  push("СПОУФИНГ-РАДАР v13.2 — ЖУРНАЛ РАБОТЫ");
   push("=".repeat(60));
   push(`Выгружен: ${hhmmss(d)} (${d.toLocaleDateString("ru-RU")})`);
   push(`Сессия началась: ${hhmmss(new Date(sessionStart))}`);
@@ -821,9 +829,10 @@ function exportReport(){
   push("== НАСТРОЙКИ ==");
   push(`Порог стен: >${wallFactor}× среднего уровня стакана`);
   push(`Время на позицию: ${holdMin} мин`);
+  push(`Порог частичности: исполнено >=${(partialMin*100).toFixed(0)}% → «частично съедена» (калибруется по журналам участников)`);
   push(`Источник данных: ${$("stSrc").textContent||"—"}`);
   push(`Источник сверки: ${ref.src}${ref.weak?" (слабая, не независима от Binance)":""}`);
-  push(`Границы классификации: съедена >=${(SPOOF_EATEN_MAX*100)}%, частично >=${(PARTIAL_MIN*100)}%`);
+  push(`Границы классификации: съедена >=${(SPOOF_EATEN_MAX*100)}%, частично >=${(partialMin*100).toFixed(0)}%`);
   push("");
   push("== СТАТИСТИКА ==");
   push(`Стен в стакане сейчас: ${walls.size}`);
@@ -884,6 +893,11 @@ $("btnExport").onclick=exportReport;
 /* ====== ПРОЧЕЕ ====== */
 $("thSel").onchange=e=>{ wallFactor=+e.target.value; log(`Порог стен: >${wallFactor}× среднего`); };
 $("holdSel").onchange=e=>{ holdMin=+e.target.value; log(`Время на позицию: ${holdMin} мин`); };
+$("pMinSel").onchange=e=>{
+  partialMin=+e.target.value;
+  log(`Порог частичности: исполнено >=${(partialMin*100).toFixed(0)}% → «частично съедена»`);
+  diag(`Порог частичности изменён на ${(partialMin*100).toFixed(0)}%`);
+};
 $("btnClear").onclick=()=>{ $("feed").innerHTML="<div class=\"ev\"><span class=\"t\">расшифровка:</span> 🟡 стена встала · 🟢 съедена · 🔵 частично съедена · 🟠 чистое снятие · ⚪ шум · 🔍 проверка · 🔔 сигнал · ✖ отмена сверкой</div>"; };
 tryConnect(0);
 </script>
